@@ -1,214 +1,367 @@
-import { useEffect, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
-import { ChevronDown, Loader2, X, ZoomIn } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { List, Loader2, LogIn, Network, Trash2 } from "lucide-react";
+import { CarreraSelector } from "@/components/CarreraSelector";
+import { ErrorState } from "@/components/ErrorState";
 import { Header } from "@/components/Header";
 import { Seo } from "@/components/Seo";
+import { Leyenda } from "@/components/plan-estudio/estado";
+import { PlanDiagrama } from "@/components/plan-estudio/PlanDiagrama";
+import { PlanLista } from "@/components/plan-estudio/PlanLista";
+import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
-import { api } from "@/lib/api";
 import { useAuth } from "@/lib/useAuth";
 import { useCareer } from "@/lib/career";
-import { PLAN_IMAGES, hasPlanImage } from "@/lib/planEstudio";
+import {
+  formatPromedio,
+  getPlan,
+  indexarPlan,
+  resumen,
+  type PlanIndex,
+  type Progreso,
+} from "@/lib/planEstudio";
+import { usePlanProgreso } from "@/lib/usePlanProgreso";
 
-function FullscreenImage({
-  src,
-  alt,
-  onClose,
-}: {
-  src: string;
-  alt: string;
-  onClose: () => void;
-}) {
+const DESKTOP_MQ = "(min-width: 768px)";
+
+function useEsDesktop(): boolean {
+  const [es, setEs] = useState(() => window.matchMedia(DESKTOP_MQ).matches);
   useEffect(() => {
-    const prev = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => {
-      document.body.style.overflow = prev;
-      window.removeEventListener("keydown", onKey);
-    };
-  }, [onClose]);
-
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/90">
-      <button
-        type="button"
-        onClick={onClose}
-        aria-label="Cerrar"
-        className="absolute right-4 top-4 z-10 flex size-10 items-center justify-center rounded-full bg-white/10 text-white backdrop-blur transition-colors hover:bg-white/20"
-        style={{ marginTop: "env(safe-area-inset-top)" }}
-      >
-        <X className="size-5" />
-      </button>
-      <div
-        className="size-full overflow-auto p-4"
-        onClick={onClose}
-      >
-        <img
-          src={src}
-          alt={alt}
-          onClick={(e) => e.stopPropagation()}
-          className="mx-auto h-auto min-h-full w-auto min-w-full max-w-none object-contain"
-        />
-      </div>
-    </div>
-  );
+    const mq = window.matchMedia(DESKTOP_MQ);
+    const update = () => setEs(mq.matches);
+    mq.addEventListener("change", update);
+    return () => mq.removeEventListener("change", update);
+  }, []);
+  return es;
 }
 
-function PlanImagen({ src, alt }: { src: string; alt: string }) {
-  const [zoomed, setZoomed] = useState(false);
-  return (
-    <div className="relative mx-auto w-full max-w-4xl">
-      <img
-        src={src}
-        alt={alt}
-        loading="lazy"
-        className="w-full rounded-md bg-white"
-      />
-      <button
-        type="button"
-        onClick={() => setZoomed(true)}
-        aria-label="Ampliar imagen"
-        className="absolute left-1/2 top-1/2 flex size-12 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg ring-2 ring-white/80 transition-transform active:scale-95 sm:hidden"
-      >
-        <ZoomIn className="size-5" />
-      </button>
-      {zoomed && (
-        <FullscreenImage
-          src={src}
-          alt={alt}
-          onClose={() => setZoomed(false)}
-        />
-      )}
-    </div>
-  );
-}
+type VistaMobile = "lista" | "grafico";
+const VISTA_KEY = "planify:plan-estudio-vista";
 
-function CarreraAccordion({
-  nombre,
-  imagen,
-}: {
-  nombre: string;
-  imagen: string;
-}) {
-  const [open, setOpen] = useState(false);
-  return (
-    <Card className="overflow-hidden">
-      <button
-        type="button"
-        onClick={() => setOpen((v) => !v)}
-        className="flex w-full items-center justify-between gap-3 px-4 py-4 text-left sm:px-6"
-      >
-        <span className="text-base font-semibold sm:text-lg">{nombre}</span>
-        <ChevronDown
-          className={cn(
-            "size-5 shrink-0 text-muted-foreground transition-transform",
-            open && "rotate-180"
-          )}
-        />
-      </button>
-      {open && (
-        <div className="border-t border-border bg-muted/30 p-4 sm:p-6">
-          <PlanImagen
-            src={imagen}
-            alt={`Plan de estudios de ${nombre} — Facultad de Psicología UBA`}
-          />
-        </div>
-      )}
-    </Card>
-  );
-}
-
-function EmptyMessage({ children }: { children: React.ReactNode }) {
-  return (
-    <Card className="px-6 py-10 text-center text-sm text-muted-foreground">
-      {children}
-    </Card>
-  );
+function useVistaMobile(): [VistaMobile, (v: VistaMobile) => void] {
+  const [vista, setVista] = useState<VistaMobile>(() => {
+    try {
+      return localStorage.getItem(VISTA_KEY) === "grafico"
+        ? "grafico"
+        : "lista";
+    } catch {
+      return "lista";
+    }
+  });
+  const cambiar = (v: VistaMobile) => {
+    setVista(v);
+    try {
+      localStorage.setItem(VISTA_KEY, v);
+    } catch {
+      /* localStorage deshabilitado: la elección dura lo que la sesión */
+    }
+  };
+  return [vista, cambiar];
 }
 
 export function PlanesEstudio() {
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, isLoading: authLoading, openLogin } = useAuth();
   const { carrera, carreraNombre, isLoading: careerLoading } = useCareer();
-  // /carreras viene con Cache-Control max-age=3600 desde el BE; el staleTime
-  // largo evita refetch al cambiar de tab.
-  const { data: carreras, isLoading: carrerasLoading } = useQuery({
-    queryKey: ["carreras"],
-    queryFn: () => api.listCarreras(),
-    staleTime: 60 * 60 * 1000,
-  });
+  const plan = getPlan(carrera);
+  const idx = useMemo(() => (plan ? indexarPlan(plan) : null), [plan]);
+  const {
+    progreso,
+    isLoading: progresoLoading,
+    error,
+    refetch,
+    guardar,
+    reiniciar,
+    reiniciando,
+  } = usePlanProgreso(plan ? carrera : null);
+  const esDesktop = useEsDesktop();
+  const [vistaMobile, setVistaMobile] = useVistaMobile();
+  const [confirmReset, setConfirmReset] = useState(false);
 
-  // Vista única solo para usuarios autenticados (con carrera real elegida
-  // en su perfil). Los anónimos tienen un `carrera` default en localStorage
-  // que NO refleja una elección consciente — para ellos mostramos todas en
-  // accordion.
-  const isLoading = careerLoading || carrerasLoading;
-  const showSinglePlan = isAuthenticated && hasPlanImage(carrera);
-  const authSinPlan =
-    !isLoading && isAuthenticated && carrera !== null && !hasPlanImage(carrera);
-  const disponibles = (carreras ?? []).filter((c) => hasPlanImage(c.slug));
+  const cargando =
+    authLoading ||
+    careerLoading ||
+    (isAuthenticated && plan !== null && progresoLoading);
+  const pedirLogin = () => openLogin("signin");
+  const onChange = isAuthenticated ? guardar : null;
 
   return (
     <div className="min-h-screen bg-background">
       <Seo
-        title="Planes de estudio por carrera — Psicología UBA | Planify"
-        description="Mapa de materias y correlatividades de las carreras de la Facultad de Psicología (UBA): Licenciatura en Psicología, Profesorado, Musicoterapia y Terapia Ocupacional."
+        title="Plan de estudio y correlatividades — Psicología UBA | Planify"
+        description="Plan de estudio interactivo de las carreras de la Facultad de Psicología (UBA): marcá las materias que cursaste, mirá qué correlativas se desbloquean y calculá tu promedio."
         path="/planes-estudio"
       />
       <Header />
-      <main className="container max-w-6xl space-y-6 px-4 pb-8 pt-8 sm:px-6">
-        <div>
-          <h1 className="text-xl font-semibold tracking-tight">
-            {showSinglePlan ? "Plan de estudio" : "Planes de estudio"}
-          </h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            {showSinglePlan
-              ? carreraNombre ?? "Mapa de materias"
-              : "Mapa de materias por carrera"}
-          </p>
+      <main className="container max-w-7xl space-y-4 px-4 pb-8 pt-8 sm:px-6">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+          <div>
+            <h1 className="text-xl font-semibold tracking-tight">
+              Plan de estudio
+            </h1>
+            <p className="mt-1 text-sm text-muted-foreground">
+              {carreraNombre ?? "Mapa de materias y correlatividades"}
+            </p>
+          </div>
+          {!authLoading && !isAuthenticated && (
+            <div className="w-full sm:w-72">
+              <CarreraSelector />
+            </div>
+          )}
         </div>
 
-        {isLoading ? (
+        {cargando ? (
           <Card className="flex items-center justify-center px-6 py-12">
             <Loader2 className="size-6 animate-spin text-muted-foreground" />
           </Card>
-        ) : showSinglePlan && carrera ? (
-          <Card className="p-4 sm:p-6">
-            <PlanImagen
-              src={PLAN_IMAGES[carrera]}
-              alt={`Plan de estudios de ${
-                carreraNombre ?? carrera
-              } — Facultad de Psicología UBA`}
-            />
-          </Card>
-        ) : authSinPlan ? (
-          // El usuario tiene una carrera elegida pero no tenemos el plan
-          // todavía. Mostramos un mensaje explícito en lugar de los planes
-          // de otras carreras (que sería más confuso).
-          <EmptyMessage>
+        ) : !idx ? (
+          <Card className="px-6 py-10 text-center text-sm text-muted-foreground">
             El plan de estudio de{" "}
             <span className="font-medium">{carreraNombre ?? "tu carrera"}</span>{" "}
             todavía no está disponible. Estamos trabajando para sumarlo.
-          </EmptyMessage>
-        ) : disponibles.length === 0 ? (
-          <EmptyMessage>
-            No hay planes de estudio disponibles por ahora.
-          </EmptyMessage>
+          </Card>
+        ) : error && isAuthenticated ? (
+          <Card>
+            <ErrorState
+              title="No pudimos cargar tu progreso"
+              onRetry={() => refetch()}
+            />
+          </Card>
         ) : (
-          <div className="space-y-3">
-            {disponibles.map((c) => (
-              <CarreraAccordion
-                key={c.slug}
-                nombre={c.nombre}
-                imagen={PLAN_IMAGES[c.slug]}
+          <>
+            {isAuthenticated ? (
+              <ResumenCard
+                idx={idx}
+                progreso={progreso}
+                onReiniciar={() => setConfirmReset(true)}
               />
-            ))}
-          </div>
+            ) : (
+              <Card className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
+                <p className="text-sm">
+                  <span className="font-medium">Seguí tu carrera:</span>{" "}
+                  <span className="text-muted-foreground">
+                    marcá las materias que cursaste, mirá cuáles se desbloquean
+                    y calculá tu promedio.
+                  </span>
+                </p>
+                <Button onClick={pedirLogin} className="shrink-0">
+                  <LogIn className="size-4" />
+                  Iniciá sesión para guardar
+                </Button>
+              </Card>
+            )}
+
+            {esDesktop ? (
+              <Card className="p-3">
+                <PlanDiagrama
+                  idx={idx}
+                  progreso={progreso}
+                  onChange={onChange}
+                  onRequireLogin={pedirLogin}
+                />
+              </Card>
+            ) : (
+              <>
+                <SwitchVista vista={vistaMobile} onChange={setVistaMobile} />
+                {vistaMobile === "lista" ? (
+                  <PlanLista
+                    idx={idx}
+                    progreso={progreso}
+                    onChange={onChange}
+                    onRequireLogin={pedirLogin}
+                  />
+                ) : (
+                  <Card className="overflow-hidden p-0">
+                    <PlanDiagrama
+                      idx={idx}
+                      progreso={progreso}
+                      onChange={onChange}
+                      onRequireLogin={pedirLogin}
+                      touch
+                    />
+                  </Card>
+                )}
+              </>
+            )}
+
+            <Leyenda
+              conFinal={idx.plan.materias.some(
+                (m) => m.correlativas_final?.length
+              )}
+              final={
+                esDesktop ? "hover" : vistaMobile === "grafico" ? "tap" : null
+              }
+            />
+
+            {idx.plan.notas && idx.plan.notas.length > 0 && (
+              <ul className="list-disc space-y-1 pl-5 text-xs text-muted-foreground">
+                {idx.plan.notas.map((n) => (
+                  <li key={n}>{n}</li>
+                ))}
+              </ul>
+            )}
+          </>
         )}
       </main>
+
+      <Dialog
+        open={confirmReset}
+        onOpenChange={(v) => {
+          if (!v && !reiniciando) setConfirmReset(false);
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>¿Reiniciar tu progreso?</DialogTitle>
+            <DialogDescription>
+              Se van a borrar los estados y las notas que cargaste en{" "}
+              {carreraNombre ?? "esta carrera"}. Esta acción no se puede
+              deshacer.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="flex justify-end gap-2 pt-2">
+            <Button
+              variant="outline"
+              onClick={() => setConfirmReset(false)}
+              disabled={reiniciando}
+            >
+              Cancelar
+            </Button>
+            <Button
+              onClick={() =>
+                reiniciar(undefined, {
+                  onSuccess: () => setConfirmReset(false),
+                })
+              }
+              disabled={reiniciando}
+              className="bg-red-500 text-white hover:bg-red-500/90"
+            >
+              {reiniciando ? (
+                <Loader2 className="size-4 animate-spin" />
+              ) : (
+                <Trash2 className="size-4" />
+              )}
+              Reiniciar
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}
+
+function SwitchVista({
+  vista,
+  onChange,
+}: {
+  vista: VistaMobile;
+  onChange: (v: VistaMobile) => void;
+}) {
+  const opciones = [
+    { v: "lista" as const, label: "Lista", Icon: List },
+    { v: "grafico" as const, label: "Gráfico", Icon: Network },
+  ];
+  return (
+    <div
+      role="radiogroup"
+      aria-label="Vista del plan"
+      className="relative grid grid-cols-2 rounded-xl bg-muted p-1"
+    >
+      {/* Indicador que se desliza detrás del botón activo. */}
+      <span
+        aria-hidden
+        className={cn(
+          "absolute inset-y-1 left-1 w-[calc(50%-0.25rem)] rounded-lg bg-white shadow-sm transition-transform duration-300 ease-out motion-reduce:transition-none",
+          vista === "grafico" && "translate-x-full"
+        )}
+      />
+      {opciones.map(({ v, label, Icon }) => {
+        const activo = v === vista;
+        return (
+          <button
+            key={v}
+            type="button"
+            role="radio"
+            aria-checked={activo}
+            onClick={() => onChange(v)}
+            className={cn(
+              "relative z-10 flex min-h-[40px] items-center justify-center gap-1.5 rounded-lg text-sm font-medium transition-colors duration-300",
+              activo ? "text-foreground" : "text-muted-foreground"
+            )}
+          >
+            <Icon className="size-4" />
+            {label}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+function ResumenCard({
+  idx,
+  progreso,
+  onReiniciar,
+}: {
+  idx: PlanIndex;
+  progreso: Progreso;
+  onReiniciar: () => void;
+}) {
+  const r = resumen(idx, progreso);
+  const hayCbc = idx.plan.ciclos.some((c) => c.es_cbc);
+  return (
+    <Card className="p-4">
+      <div className="flex items-start gap-3">
+        <dl className="grid flex-1 grid-cols-3 gap-3">
+          <Stat label="Aprobadas" valor={`${r.aprobadas}/${r.total}`} />
+          <Stat label="Promedio" valor={formatPromedio(r.promedioGeneral)} />
+          {hayCbc && (
+            <Stat label="Sin CBC" valor={formatPromedio(r.promedioSinCbc)} />
+          )}
+        </dl>
+        {progreso.size > 0 && (
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={onReiniciar}
+            aria-label="Reiniciar progreso"
+            title="Reiniciar progreso"
+            className="size-9 shrink-0 text-red-500 hover:bg-red-50 hover:text-red-600"
+          >
+            <Trash2 className="size-4" />
+          </Button>
+        )}
+      </div>
+      <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-muted">
+        <div
+          className="h-full rounded-full bg-primary transition-[width]"
+          style={{ width: `${r.total ? (r.aprobadas / r.total) * 100 : 0}%` }}
+        />
+      </div>
+      {r.sinNota > 0 && (
+        <p className="mt-2 text-xs text-muted-foreground">
+          {r.sinNota === 1
+            ? "1 materia aprobada no tiene nota y no cuenta en el promedio."
+            : `${r.sinNota} materias aprobadas no tienen nota y no cuentan en el promedio.`}
+        </p>
+      )}
+    </Card>
+  );
+}
+
+function Stat({ label, valor }: { label: string; valor: string }) {
+  return (
+    <div>
+      <dt className="text-xs text-muted-foreground">{label}</dt>
+      <dd className="text-xl font-semibold tabular-nums sm:text-2xl">
+        {valor}
+      </dd>
     </div>
   );
 }

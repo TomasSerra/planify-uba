@@ -202,6 +202,21 @@ export interface Me {
   subscription: SubscriptionState;
 }
 
+// --- Progreso del plan de estudio -------------------------------------------
+
+export type EstadoMateria = "pendiente" | "cursando" | "regularizada" | "aprobada";
+
+export interface ProgresoMateria {
+  materia_id: string;
+  estado: EstadoMateria;
+  nota: number | null;
+  nombre: string | null;
+}
+
+export interface PlanProgreso {
+  materias: ProgresoMateria[];
+}
+
 // --- Reseñas de cátedras ------------------------------------------------------
 
 export type ReviewSort = "mejores" | "peores" | "mas_resenas" | "materia";

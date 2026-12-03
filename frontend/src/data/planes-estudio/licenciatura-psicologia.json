@@ -1,0 +1,338 @@
+{
+  "carrera": "licenciatura-psicologia",
+  "ciclos": [
+    {
+      "id": "cbc",
+      "nombre": "CBC",
+      "descripcion": "Ciclo Básico Común",
+      "color": "#e11d48",
+      "es_cbc": true
+    },
+    {
+      "id": "cfg",
+      "nombre": "CFG",
+      "descripcion": "Ciclo de Formación General",
+      "color": "#861f5c"
+    },
+    {
+      "id": "cfp",
+      "nombre": "CFP",
+      "descripcion": "Ciclo de Formación Profesional",
+      "color": "#4c1d95"
+    }
+  ],
+  "materias": [
+    { "id": "biologia", "nombre": "Biología", "ciclo": "cbc", "fila": 0 },
+    { "id": "semiologia", "nombre": "Semiología", "ciclo": "cbc", "fila": 1 },
+    { "id": "psicologia-cbc", "nombre": "Psicología", "ciclo": "cbc", "fila": 2 },
+    {
+      "id": "pensamiento-cientifico",
+      "nombre": "Pensamiento Científico",
+      "ciclo": "cbc",
+      "fila": 3
+    },
+    { "id": "matematica", "nombre": "Matemática", "ciclo": "cbc", "fila": 4 },
+    {
+      "id": "sociedad-y-estado",
+      "nombre": "Sociedad y Estado",
+      "ciclo": "cbc",
+      "fila": 5
+    },
+    {
+      "id": "procesos-psicologicos-basicos",
+      "nombre": "Procesos Psicológicos Básicos",
+      "ciclo": "cfg",
+      "columna": 0,
+      "fila": 0
+    },
+    {
+      "id": "estadistica",
+      "nombre": "Estadística",
+      "ciclo": "cfg",
+      "columna": 0,
+      "fila": 1
+    },
+    {
+      "id": "psicologia-social",
+      "nombre": "Psicología Social",
+      "ciclo": "cfg",
+      "columna": 0,
+      "fila": 2
+    },
+    {
+      "id": "psicoanalisis-freud",
+      "nombre": "Psicoanálisis Freud",
+      "ciclo": "cfg",
+      "columna": 0,
+      "fila": 3
+    },
+    {
+      "id": "psicologia-aprendizaje",
+      "nombre": "Psicología del Aprendizaje",
+      "ciclo": "cfg",
+      "columna": 0,
+      "fila": 4
+    },
+    {
+      "id": "neurofisiologia",
+      "nombre": "Neurofisiología",
+      "ciclo": "cfg",
+      "columna": 0,
+      "fila": 5
+    },
+    {
+      "id": "electiva-cfg-1",
+      "nombre": "Materia Electiva",
+      "ciclo": "cfg",
+      "columna": 0,
+      "fila": 7,
+      "tipo": "electiva"
+    },
+    {
+      "id": "historia-psicologia",
+      "nombre": "Historia de la Psicología",
+      "ciclo": "cfg",
+      "columna": 1,
+      "fila": 0,
+      "correlativas": ["procesos-psicologicos-basicos"]
+    },
+    {
+      "id": "metodologia-investigacion",
+      "nombre": "Metodología de la Investigación",
+      "ciclo": "cfg",
+      "columna": 1,
+      "fila": 1,
+      "correlativas": ["procesos-psicologicos-basicos", "estadistica"],
+      "flechas": {
+        "procesos-psicologicos-basicos": {"carril": 0}
+      }
+    },
+    {
+      "id": "salud-publica-mental",
+      "nombre": "Salud Pública y Mental",
+      "ciclo": "cfg",
+      "columna": 1,
+      "fila": 2,
+      "correlativas": ["metodologia-investigacion", "psicologia-social"]
+    },
+    {
+      "id": "teoria-tecnica-grupos",
+      "nombre": "Teoría y Técnica de Grupos",
+      "ciclo": "cfg",
+      "columna": 1,
+      "fila": 3,
+      "correlativas": ["psicologia-social", "psicoanalisis-freud"],
+      "flechas": {
+        "psicoanalisis-freud": {"carril": 1},
+        "psicologia-social": {"carril": 2}
+      }
+    },
+    {
+      "id": "desarrollo-ninez",
+      "nombre": "Ps. del Desarrollo: Niñez",
+      "ciclo": "cfg",
+      "columna": 1,
+      "fila": 4,
+      "correlativas": ["psicoanalisis-freud", "psicologia-aprendizaje"],
+      "flechas": {
+        "psicoanalisis-freud": {"tronco": "desarrollo"},
+        "psicologia-aprendizaje": {"tronco": "desarrollo"}
+      }
+    },
+    {
+      "id": "desarrollo-adolescencia",
+      "nombre": "Ps. del Desarrollo: Adolescencia",
+      "ciclo": "cfg",
+      "columna": 1,
+      "fila": 5,
+      "correlativas": ["psicoanalisis-freud", "psicologia-aprendizaje"],
+      "flechas": {
+        "psicoanalisis-freud": {"tronco": "desarrollo", "carrilLlegada": 2},
+        "psicologia-aprendizaje": {"tronco": "desarrollo"}
+      }
+    },
+    {
+      "id": "psicopatologia",
+      "nombre": "Psicopatología",
+      "ciclo": "cfg",
+      "columna": 1,
+      "fila": 6,
+      "correlativas": ["neurofisiologia", "desarrollo-adolescencia"],
+      "flechas": {
+        "neurofisiologia": {"carril": 0}
+      }
+    },
+    {
+      "id": "requisito-idioma",
+      "nombre": "Requisito Idioma",
+      "ciclo": "cfg",
+      "columna": 1,
+      "fila": 7,
+      "tipo": "requisito",
+      "lleva_nota": false,
+      "correlativas_final": ["procesos-psicologicos-basicos", "psicoanalisis-freud"]
+    },
+    {
+      "id": "exploracion-diagnostico-1",
+      "nombre": "T. y T. de Explor. Diag. Ps. Mód I",
+      "ciclo": "cfg",
+      "columna": 2,
+      "fila": 4,
+      "correlativas": ["metodologia-investigacion", "psicopatologia"],
+      "flechas": {
+        "metodologia-investigacion": {"tronco": "exploracion", "altura": "exploracion-diagnostico-1:abajo", "carril": 2},
+        "psicopatologia": {"tronco": "exploracion", "carril": 2, "carrilLlegada": 3}
+      }
+    },
+    {
+      "id": "exploracion-diagnostico-2",
+      "nombre": "T. y T. de Explor. Diag. Ps. Mód II",
+      "ciclo": "cfg",
+      "columna": 2,
+      "fila": 5,
+      "correlativas": ["metodologia-investigacion", "psicopatologia"],
+      "flechas": {
+        "metodologia-investigacion": {"tronco": "exploracion"},
+        "psicopatologia": {"tronco": "exploracion"}
+      }
+    },
+    {
+      "id": "electiva-cfg-2",
+      "nombre": "Materia Electiva",
+      "ciclo": "cfg",
+      "columna": 2,
+      "fila": 7,
+      "tipo": "electiva"
+    },
+    {
+      "id": "etica-ddhh",
+      "nombre": "Ética, deontología y DD.HH.",
+      "ciclo": "cfp",
+      "columna": 0,
+      "fila": 0,
+      "correlativas": ["historia-psicologia", "psicologia-social"],
+      "flechas": {
+        "psicologia-social": {"tronco": "social-etica", "altura": "historia-psicologia:abajo", "carrilLlegada": 4}
+      }
+    },
+    {
+      "id": "psicologia-educacional",
+      "nombre": "Psicología Educacional",
+      "ciclo": "cfp",
+      "columna": 0,
+      "fila": 1,
+      "correlativas": ["desarrollo-adolescencia", "salud-publica-mental", "teoria-tecnica-grupos"],
+      "flechas": {
+        "salud-publica-mental": {"tronco": "salud-grupos", "altura": "salud-publica-mental"},
+        "teoria-tecnica-grupos": {"tronco": "salud-grupos"},
+        "desarrollo-adolescencia": {"altura": "salud-publica-mental:abajo", "carril": 1, "carrilLlegada": 0}
+      }
+    },
+    {
+      "id": "psicologia-organizacional",
+      "nombre": "Ps. Organizacional e Institucional",
+      "ciclo": "cfp",
+      "columna": 0,
+      "fila": 2,
+      "correlativas": ["salud-publica-mental", "teoria-tecnica-grupos"],
+      "flechas": {
+        "salud-publica-mental": {"tronco": "salud-grupos"},
+        "teoria-tecnica-grupos": {"tronco": "salud-grupos", "carril": 0}
+      }
+    },
+    {
+      "id": "psicologia-trabajo",
+      "nombre": "Psicología del Trabajo",
+      "ciclo": "cfp",
+      "columna": 0,
+      "fila": 3,
+      "correlativas": ["salud-publica-mental", "teoria-tecnica-grupos", "exploracion-diagnostico-2"],
+      "flechas": {
+        "salud-publica-mental": {"tronco": "salud-grupos", "carrilLlegada": 1},
+        "teoria-tecnica-grupos": {"tronco": "salud-grupos"}
+      }
+    },
+    {
+      "id": "clinica-psicoterapias-1",
+      "nombre": "Ps. Clínica y Psicoterapias I",
+      "ciclo": "cfp",
+      "columna": 0,
+      "fila": 4,
+      "correlativas": ["exploracion-diagnostico-1", "exploracion-diagnostico-2"],
+      "flechas": {
+        "exploracion-diagnostico-1": {"tronco": "clinica", "altura": "exploracion-diagnostico-1:abajo", "carril": 3},
+        "exploracion-diagnostico-2": {"tronco": "clinica", "carril": 2}
+      }
+    },
+    {
+      "id": "psicologia-juridica",
+      "nombre": "Psicología Jurídica",
+      "ciclo": "cfp",
+      "columna": 0,
+      "fila": 5,
+      "correlativas": ["exploracion-diagnostico-1", "exploracion-diagnostico-2"],
+      "flechas": {
+        "exploracion-diagnostico-1": {"tronco": "clinica", "carrilLlegada": 4},
+        "exploracion-diagnostico-2": {"tronco": "clinica"}
+      }
+    },
+    {
+      "id": "clinica-psicoterapias-2",
+      "nombre": "Ps. Clínica y Psicoterapias II",
+      "ciclo": "cfp",
+      "columna": 0,
+      "fila": 6,
+      "correlativas": ["exploracion-diagnostico-1", "exploracion-diagnostico-2"],
+      "flechas": {
+        "exploracion-diagnostico-1": {"tronco": "clinica"},
+        "exploracion-diagnostico-2": {"tronco": "clinica"}
+      }
+    },
+    {
+      "id": "practica-profesional",
+      "nombre": "Práctica Prof. o de Investigación",
+      "ciclo": "cfp",
+      "columna": 1,
+      "fila": 1,
+      "tipo": "practica"
+    },
+    {
+      "id": "electiva-o-practica-cfp",
+      "nombre": "Materia Electiva/Práctica",
+      "ciclo": "cfp",
+      "columna": 1,
+      "fila": 2,
+      "tipo": "electiva"
+    },
+    {
+      "id": "electiva-cfp-1",
+      "nombre": "Materia Electiva",
+      "ciclo": "cfp",
+      "columna": 1,
+      "fila": 3,
+      "tipo": "electiva"
+    },
+    {
+      "id": "electiva-cfp-2",
+      "nombre": "Materia Electiva",
+      "ciclo": "cfp",
+      "columna": 1,
+      "fila": 4,
+      "tipo": "electiva"
+    },
+    {
+      "id": "requisito-tesis",
+      "nombre": "Requisito Tesis",
+      "ciclo": "cfp",
+      "columna": 1,
+      "fila": 5,
+      "tipo": "requisito",
+      "lleva_nota": false
+    }
+  ],
+  "notas": [
+    "Tenés que cursar 2 materias electivas del CFG. Para el CFP elegís entre 2 electivas y 2 prácticas, o 3 electivas y 1 práctica.",
+    "Psicopatología y T. y T. de Exploración y Diagnóstico Psicológico, Módulo I y II, se pueden cursar de forma simultánea.",
+    "Requisito Idioma: Inglés o Francés. Para inscribirte en el Módulo 1 y 2 de Lengua Extranjera necesitás tener aprobadas Procesos Ps. Básicos y Psicoanálisis Freud (R. CD 17/99)."
+  ]
+}

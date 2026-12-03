@@ -33,9 +33,9 @@ Local: Docker Compose levanta todo. El service account de Firebase vive en `back
 
 ```
 backend/
-  api/           FastAPI (main.py, planes.py, auth.py, me.py, subs.py, pagos.py, favoritos.py, models.py, db.py)
+  api/           FastAPI (main.py, planes.py, auth.py, me.py, subs.py, pagos.py, favoritos.py, plan_estudio.py, models.py, db.py)
   scraper/       discovery + parse + insert
-  schema.sql     DDL (carreras, user_profile, materias, catedras, cursos, comision_obliga, subscriptions, favorite_plans)
+  schema.sql     DDL (carreras, user_profile, materias, catedras, cursos, comision_obliga, subscriptions, favorite_plans, plan_estudio_progreso)
   firebase-sa.json   (gitignored) service account de Firebase Admin
 frontend/
   src/
@@ -46,6 +46,8 @@ frontend/
       CareerProvider.tsx, CarreraSelector.tsx   selección de carrera (modal forzado 1ra vez)
       Header, Footer, MateriaSelector, MateriaCard, CalendarioPlan, CalendarioPlanSkeleton,
       RestriccionesPanel, PlanNavigator, HistorialPopover, ui/*
+      plan-estudio/                             diagrama (desktop), lista + drawer (mobile), editor de materia
+    data/planes-estudio/ JSON por carrera: ciclos, materias y correlativas (editables a mano)
     lib/
       api.ts, types.ts, utils.ts, alert.tsx
       firebase.ts        initializeApp + getAuth + GoogleAuthProvider
@@ -54,7 +56,9 @@ frontend/
       useMe.ts           query a /me (perfil + subscription); fuente única de ese estado
       useSubscription.ts wrapper sobre useMe() → { isPaid, validUntil, isLoading }
       career.tsx         Context + useCareer() (carrera activa, sedes disponibles)
-      planEstudio.ts, planHistory.ts            armado/persistencia de planes e historial
+      planEstudio.ts     carga de los JSON de planes de estudio + desbloqueo de correlativas + promedios
+      usePlanProgreso.ts query + mutation optimista del progreso del plan de estudio
+      planHistory.ts     persistencia del historial de planes
       useIsTouchDevice.ts
       paywall.ts         hook para abrir el PaywallDialog
 docker-compose.yml
@@ -84,6 +88,7 @@ URLs locales: FE `http://localhost:5173`, API `http://localhost:8000`, Swagger `
 - `comision_obliga(comision_id, obliga_a_id)` — many-to-many: una comisión puede obligar a 1 o 2 cursos (teórico/seminario) de la misma cátedra. El scraper resuelve esto con matching difuso (cobertura ~99.95%).
 - `subscriptions(clerk_user_id, valid_from, valid_until, mp_payment_id, mp_external_reference, ...)` — pagos de MP. `clerk_user_id` es nombre histórico: hoy almacena el `uid` de Firebase (string opaco). No hay tabla `users` propia.
 - `favorite_plans(clerk_user_id, plan_data, filters_data, ...)` — planes guardados por usuarios Pro.
+- `plan_estudio_progreso(uid, carrera, materia_id, estado, nota, nombre)` — progreso de cada usuario logueado en el plan de estudio interactivo (`/planes-estudio`), por carrera. `estado ∈ {cursando, regularizada, aprobada}`; `pendiente` es la ausencia de fila. `materia_id` es el slug del JSON del FE (`frontend/src/data/planes-estudio/`): el plan en sí (ciclos, materias, correlativas) **no vive en la DB**. Detalle en [frontend/CLAUDE.md](frontend/CLAUDE.md#plan-de-estudio-interactivo).
 
 Una "opción" para una materia = (comisión + el teórico/seminario que la acompaña). Un "plan" = una opción por cada materia seleccionada, sin solapamientos horarios. Qué teórico/seminario acompaña a cada comisión no siempre es el que obliga: los filtros Pro `teorico_libre` / `seminario_libre` la dejan ir con cualquiera de su cátedra, y cuando no hay obligación la regla depende del tipo — detalle en [backend/CLAUDE.md](backend/CLAUDE.md#teórico-y-seminario-libres).
 

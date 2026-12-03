@@ -37,7 +37,6 @@ import { ContactLinks } from "@/components/Footer";
 import { useSubscription } from "@/lib/useSubscription";
 import { usePaywall } from "@/lib/paywall";
 import { useCareer } from "@/lib/career";
-import { hasPlanImage } from "@/lib/planEstudio";
 
 const MESES_CORTOS = [
   "Ene",
@@ -55,18 +54,10 @@ const MESES_CORTOS = [
 ] as const;
 
 function useTabs() {
-  const { isAuthenticated } = useAuth();
-  const { carrera } = useCareer();
-  // Misma condición exacta que PlanesEstudio para mostrar la vista única.
-  // Si no coincide, el label de la tab promete algo que la página no entrega.
-  const planLabel =
-    isAuthenticated && hasPlanImage(carrera)
-      ? "Plan de estudio"
-      : "Planes de estudio";
   return [
     { to: "/", label: "Inicio", icon: HomeIcon },
     { to: "/favoritos", label: "Mis Planes", icon: Heart },
-    { to: "/planes-estudio", label: planLabel, icon: GraduationCap },
+    { to: "/planes-estudio", label: "Plan de estudio", icon: GraduationCap },
     { to: "/recomendaciones", label: "Recomendaciones", icon: Star },
   ];
 }

@@ -47,6 +47,7 @@ from .models import (
 from .favoritos import router as favoritos_router
 from .me import router as me_router
 from .pagos import router as pagos_router
+from .plan_estudio import router as plan_estudio_router
 from .planes import PlanRequest, PlanResponse, armar_planes
 from .reviews import router as reviews_router
 from .subs import has_active_subscription
@@ -106,6 +107,7 @@ app.add_middleware(GZipMiddleware, minimum_size=500)
 app.include_router(me_router)
 app.include_router(pagos_router, prefix="/pagos")
 app.include_router(favoritos_router, prefix="/favoritos")
+app.include_router(plan_estudio_router, prefix="/me/plan-estudio")
 # GET /catedras (ranking) y {GET,PUT,DELETE} /catedras/{id}/reviews. No colisiona
 # con el GET /catedras/{catedra_id} definido más abajo (rutas distintas).
 app.include_router(reviews_router, prefix="/catedras")
