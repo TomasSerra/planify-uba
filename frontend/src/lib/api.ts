@@ -8,8 +8,10 @@ import type {
   MateriaOpciones,
   Me,
   Plan,
+  PlanProgreso,
   PlanRequest,
   PlanResponse,
+  ProgresoMateria,
   ReviewItem,
   ReviewSort,
   UserProfile,
@@ -261,6 +263,25 @@ export const api = {
     request<{ nombre: string; descripcion: string | null }>(
       `/favoritos/${id}`,
       { method: "PATCH", body: JSON.stringify({ nombre, descripcion }) },
+      token
+    ),
+  getPlanProgreso: (carrera: string, token: string) =>
+    request<PlanProgreso>(`/me/plan-estudio/${carrera}`, undefined, token),
+  putPlanMateria: (
+    carrera: string,
+    materiaId: string,
+    body: Omit<ProgresoMateria, "materia_id">,
+    token: string
+  ) =>
+    request<ProgresoMateria>(
+      `/me/plan-estudio/${carrera}/${materiaId}`,
+      { method: "PUT", body: JSON.stringify(body) },
+      token
+    ),
+  resetPlanProgreso: (carrera: string, token: string) =>
+    request<{ ok: boolean }>(
+      `/me/plan-estudio/${carrera}`,
+      { method: "DELETE" },
       token
     ),
   deleteFavorito: (id: number, token: string) =>

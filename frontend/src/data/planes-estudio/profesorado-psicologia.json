@@ -1,0 +1,48 @@
+{
+  "carrera": "profesorado-psicologia",
+  "ciclos": [
+    {"id": "cbc", "nombre": "CBC", "descripcion": "Ciclo Básico Común", "color": "#e11d48", "es_cbc": true},
+    {"id": "cfg", "nombre": "CFG", "descripcion": "Área de Formación Psicológica · Ciclo de Formación General", "color": "#861f5c"},
+    {"id": "cfp", "nombre": "CFP", "descripcion": "Área de Formación Psicológica · Ciclo de Formación Profesional", "color": "#6b2159"},
+    {"id": "pedagogica", "nombre": "Pedagógica", "descripcion": "Área de Formación Pedagógica", "color": "#4c1d95"}
+  ],
+  "materias": [
+    {"id": "biologia", "nombre": "Biología", "ciclo": "cbc"},
+    {"id": "semiologia", "nombre": "Semiología", "ciclo": "cbc"},
+    {"id": "psicologia-cbc", "nombre": "Psicología", "ciclo": "cbc"},
+    {"id": "pensamiento-cientifico", "nombre": "Pensamiento Científico", "ciclo": "cbc"},
+    {"id": "matematica", "nombre": "Matemática", "ciclo": "cbc"},
+    {"id": "sociedad-y-estado", "nombre": "Sociedad y Estado", "ciclo": "cbc"},
+
+    {"id": "procesos-psicologicos-basicos", "nombre": "Procesos Psicológicos Básicos", "ciclo": "cfg", "columna": 0},
+    {"id": "estadistica", "nombre": "Estadística", "ciclo": "cfg", "columna": 0},
+    {"id": "psicologia-social", "nombre": "Psicología Social", "ciclo": "cfg", "columna": 0},
+    {"id": "psicoanalisis-freud", "nombre": "Psicoanálisis Freud", "ciclo": "cfg", "columna": 0},
+    {"id": "psicologia-aprendizaje", "nombre": "Psicología del Aprendizaje", "ciclo": "cfg", "columna": 0},
+    {"id": "neurofisiologia", "nombre": "Neurofisiología", "ciclo": "cfg", "columna": 0},
+    {"id": "historia-psicologia", "nombre": "Historia de la Psicología", "ciclo": "cfg", "columna": 1, "correlativas": ["procesos-psicologicos-basicos"]},
+    {"id": "metodologia-investigacion", "nombre": "Metodología de la Investigación", "ciclo": "cfg", "columna": 1, "correlativas": ["procesos-psicologicos-basicos", "estadistica"]},
+    {"id": "salud-publica-mental", "nombre": "Salud Pública y Mental", "ciclo": "cfg", "columna": 1, "correlativas": ["metodologia-investigacion", "psicologia-social"]},
+    {"id": "teoria-tecnica-grupos", "nombre": "Teoría y Técnica de Grupos", "ciclo": "cfg", "columna": 1, "correlativas": ["psicologia-social", "psicoanalisis-freud"]},
+    {"id": "evolutiva-ninez", "nombre": "Ps. Evolutiva Niñez", "ciclo": "cfg", "columna": 1, "correlativas": ["psicoanalisis-freud", "psicologia-aprendizaje"]},
+    {"id": "evolutiva-adolescencia", "nombre": "Ps. Evolutiva Adolescencia", "ciclo": "cfg", "columna": 1, "correlativas": ["evolutiva-ninez"]},
+    {"id": "psicopatologia", "nombre": "Psicopatología", "ciclo": "cfg", "columna": 1, "correlativas": ["neurofisiologia", "evolutiva-adolescencia"]},
+    {"id": "exploracion-diagnostico-1", "nombre": "T. y T. de Explor. Diag. Mód I", "ciclo": "cfg", "columna": 2, "correlativas": ["metodologia-investigacion", "psicopatologia"]},
+    {"id": "exploracion-diagnostico-2", "nombre": "T. y T. de Explor. Diag. Mód II", "ciclo": "cfg", "columna": 2, "correlativas": ["exploracion-diagnostico-1"]},
+    {"id": "requisito-idioma", "nombre": "Requisito Idioma", "ciclo": "cfg", "tipo": "requisito", "lleva_nota": false, "columna": 2, "correlativas_final": ["procesos-psicologicos-basicos", "psicoanalisis-freud"]},
+
+    {"id": "psicologia-institucional", "nombre": "Psicología Institucional", "ciclo": "cfp", "columna": 0, "correlativas": ["salud-publica-mental", "teoria-tecnica-grupos"]},
+    {"id": "psicologia-educacional", "nombre": "Psicología Educacional", "ciclo": "cfp", "columna": 0, "correlativas": ["salud-publica-mental", "teoria-tecnica-grupos", "evolutiva-adolescencia"]},
+
+    {"id": "teoria-educacion", "nombre": "T. de la Educación y Sistema Ed. Argentino", "ciclo": "pedagogica", "columna": 0, "correlativas_ciclos": ["cfg", "cfp"]},
+    {"id": "didactica-general", "nombre": "Didáctica General", "ciclo": "pedagogica", "columna": 0, "correlativas_ciclos": ["cfg", "cfp"]},
+    {"id": "didactica-especial-psicologia", "nombre": "Didáctica Especial de la Psicología", "ciclo": "pedagogica", "columna": 0, "correlativas": ["didactica-general"], "correlativas_ciclos": ["cfg", "cfp"]},
+    {"id": "didactica-practica-ensenanza", "nombre": "Didáctica Especial y Práctica de la Enseñanza", "ciclo": "pedagogica", "columna": 0, "correlativas": ["didactica-especial-psicologia"], "correlativas_ciclos": ["cfg", "cfp"]}
+  ],
+  "notas": [
+    "Para cursar las materias del Área de Formación Pedagógica tenés que tener aprobadas todas las del Área de Formación Psicológica.",
+    "Niñez y Adolescencia son correlativas pero se pueden cursar de forma simultánea.",
+    "T. y T. de Exploración y Diagnóstico, Módulo I y II, son correlativas pero se pueden cursar de forma simultánea.",
+    "Requisito Idioma: Inglés o Francés. Para inscribirte en el Módulo 1 y 2 de Lengua Extranjera necesitás tener aprobadas Psicología General y Psicoanálisis Freud (R. CD 17/99)."
+  ]
+}

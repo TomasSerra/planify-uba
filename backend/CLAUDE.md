@@ -13,6 +13,7 @@ backend/
     subs.py       helper has_active_subscription + _record_payment
     pagos.py      /pagos/checkout + webhook de Mercado Pago
     favoritos.py  CRUD de favoritos (sólo crear es Pro)
+    plan_estudio.py  progreso del plan de estudio por usuario y carrera
     planes.py     algoritmo de armado (producto cartesiano + filtros + overlap check)
     models.py     pydantic models compartidos
     db.py         psycopg connection pool
@@ -88,6 +89,9 @@ API en **Vercel** (Free) como FastAPI serverless ([docs](https://vercel.com/docs
 | POST | `/pagos/checkout` | `current_user` | Crea preferencia de MP, devuelve `init_point`. |
 | GET | `/pagos/{external_reference}/status` | — | Polling público de status (idempotente). |
 | POST | `/pagos/webhook` | — | Webhook de MP (valida firma `MP_WEBHOOK_SECRET`). |
+| GET | `/me/plan-estudio/{carrera}` | `current_user` | Progreso del plan de estudio: `[{materia_id, estado, nota, nombre}]`. Gratis. |
+| PUT | `/me/plan-estudio/{carrera}/{materia_id}` | `current_user` | Upsert de la fila completa. `estado=pendiente` borra la fila; `nota` (2–10, hasta 2 decimales; `NUMERIC(4,2)`) sólo con `aprobada`, así que bajar el estado la limpia. `materia_id` sólo se valida por formato (slug): el plan vive en JSONs del FE y editarlo no requiere deploy del API. Tope de 200 filas por (usuario, carrera). |
+| DELETE | `/me/plan-estudio/{carrera}` | `current_user` | Reinicia el progreso de esa carrera. |
 | GET/POST/PATCH/DELETE | `/favoritos` | `current_user` | CRUD. **Sólo el POST es Pro**: ver, editar (nombre/descripción) y borrar los propios no lo requiere, para que un ex-Pro pueda seguir administrando lo que guardó. `nombre` es obligatorio al crear (máx. 80), `descripcion` opcional (máx. 300); ambas columnas son nullables porque los favoritos previos a esta feature no las tienen. |
 
 CORS: `localhost:5173` y `localhost:3000` + `APP_URL`. Sumar nuevos orígenes en `_allowed_origins` ([api/main.py](api/main.py)). **El `add_middleware(CORSMiddleware, ...)` va después de `log_unhandled` a propósito** (Starlette apila el último agregado como el más externo): si CORS queda adentro, los 500 salen sin `Access-Control-Allow-Origin`, el navegador los bloquea y el front ve un `TypeError` de red en vez del error. Cubierto por `tests/test_error_logging.py`.

@@ -226,3 +226,30 @@ CREATE TABLE IF NOT EXISTS catedra_reviews (
 
 CREATE INDEX IF NOT EXISTS idx_catedra_reviews_catedra
     ON catedra_reviews(catedra_id, created_at DESC);
+
+-- Progreso del plan de estudio por usuario y carrera. El plan (ciclos, materias,
+-- correlativas) vive en JSONs estáticos del FE; acá sólo se guarda el estado de
+-- cada materia, identificada por el slug `materia_id` de ese JSON. El BE no
+-- valida que el id exista en el plan: editar el JSON no requiere deploy del API
+-- y el FE ignora los ids huérfanos. `pendiente` no se guarda (ausencia de fila).
+CREATE TABLE IF NOT EXISTS plan_estudio_progreso (
+    uid         TEXT NOT NULL,
+    carrera     TEXT NOT NULL REFERENCES carreras(slug),
+    materia_id  TEXT NOT NULL,
+    estado      TEXT NOT NULL CHECK (estado IN ('cursando', 'regularizada', 'aprobada')),
+    -- Hasta 2 decimales: además de los botones 4–10, el FE deja cargar una nota
+    -- libre ("Otro") para promedios de equivalencias, finales con decimales, etc.
+    nota        NUMERIC(4, 2) CONSTRAINT plan_estudio_progreso_nota_check
+                CHECK (nota BETWEEN 2 AND 10),
+    -- Nombre libre para slots genéricos (electivas, prácticas).
+    nombre      TEXT,
+    updated_at  TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    PRIMARY KEY (uid, carrera, materia_id),
+    CHECK (nota IS NULL OR estado = 'aprobada')
+);
+
+-- Migración: nota entera 4–10 → NUMERIC(4,2) 2–10.
+ALTER TABLE plan_estudio_progreso ALTER COLUMN nota TYPE NUMERIC(4, 2);
+ALTER TABLE plan_estudio_progreso DROP CONSTRAINT IF EXISTS plan_estudio_progreso_nota_check;
+ALTER TABLE plan_estudio_progreso ADD CONSTRAINT plan_estudio_progreso_nota_check
+    CHECK (nota BETWEEN 2 AND 10);

@@ -1,0 +1,45 @@
+{
+  "carrera": "licenciatura-terap-ocup",
+  "ciclos": [
+    {"id": "cbc", "nombre": "CBC", "descripcion": "Ciclo Básico Común", "color": "#e11d48", "es_cbc": true},
+    {"id": "carrera", "nombre": "Carrera", "descripcion": "Materias de la carrera", "color": "#861f5c"}
+  ],
+  "materias": [
+    {"id": "biologia", "nombre": "Biología", "ciclo": "cbc"},
+    {"id": "sociologia", "nombre": "Sociología", "ciclo": "cbc"},
+    {"id": "psicologia-cbc", "nombre": "Psicología", "ciclo": "cbc"},
+    {"id": "pensamiento-cientifico", "nombre": "Pensamiento Científico", "ciclo": "cbc"},
+    {"id": "matematica", "nombre": "Matemática", "ciclo": "cbc"},
+    {"id": "sociedad-y-estado", "nombre": "Sociedad y Estado", "ciclo": "cbc"},
+
+    {"id": "tyt-to-1", "codigo": 401, "nombre": "T. y T. de T. Ocupacional I", "ciclo": "carrera", "columna": 0},
+    {"id": "ocupacion-proceso-1", "codigo": 402, "nombre": "La Ocupación y su Proceso I", "ciclo": "carrera", "columna": 0},
+    {"id": "anatomia", "codigo": 403, "nombre": "Anatomía", "ciclo": "carrera", "columna": 0},
+    {"id": "fisiologia", "codigo": 404, "nombre": "Fisiología", "ciclo": "carrera", "columna": 0},
+    {"id": "ciclos-vitales-1", "codigo": 405, "nombre": "Ps. de los Ciclos Vitales I", "ciclo": "carrera", "columna": 0},
+    {"id": "tyt-to-2", "codigo": 406, "nombre": "T. y T. de T. Ocupacional II", "ciclo": "carrera", "columna": 1, "correlativas": ["tyt-to-1", "ocupacion-proceso-1", "fisiologia", "ciclos-vitales-1"]},
+    {"id": "ocupacion-proceso-2", "codigo": 407, "nombre": "La Ocupación y su Proceso II", "ciclo": "carrera", "columna": 1, "correlativas": ["ocupacion-proceso-1"]},
+    {"id": "biomecanica", "codigo": 423, "nombre": "Biomecánica", "ciclo": "carrera", "columna": 1, "correlativas": ["anatomia"]},
+    {"id": "clinica-medica-neurologica", "codigo": 409, "nombre": "Clínica Médica y Neurológica", "ciclo": "carrera", "columna": 1, "correlativas": ["anatomia", "fisiologia"]},
+    {"id": "ciclos-vitales-2", "codigo": 408, "nombre": "Ps. de los Ciclos Vitales II", "ciclo": "carrera", "columna": 1, "correlativas": ["ciclos-vitales-1"]},
+    {"id": "practica-profesional-1", "codigo": 412, "nombre": "Práctica Profesional I", "ciclo": "carrera", "tipo": "practica", "columna": 1, "correlativas": ["ciclos-vitales-2"], "correlativas_final": ["tyt-to-1", "ocupacion-proceso-1", "tyt-to-2", "ocupacion-proceso-2", "clinica-medica-neurologica"]},
+    {"id": "tyt-to-3", "codigo": 413, "nombre": "T. y T. de T. Ocupacional III", "ciclo": "carrera", "columna": 2, "correlativas": ["tyt-to-2", "biomecanica"], "correlativas_final": ["tyt-to-1", "anatomia", "fisiologia", "ocupacion-proceso-2"]},
+    {"id": "practica-profesional-2", "codigo": 415, "nombre": "Práctica Profesional II", "ciclo": "carrera", "tipo": "practica", "columna": 2, "correlativas": ["ortopedia"], "correlativas_final": ["practica-profesional-1", "tyt-to-3", "biomecanica"]},
+    {"id": "ortopedia", "codigo": 410, "nombre": "Ortopedia", "ciclo": "carrera", "columna": 2, "correlativas": ["biomecanica", "clinica-medica-neurologica"], "correlativas_final": ["anatomia", "fisiologia"]},
+    {"id": "psicopatologia", "codigo": 411, "nombre": "Psicopatología", "ciclo": "carrera", "columna": 2, "correlativas": ["ciclos-vitales-2"], "correlativas_final": ["ciclos-vitales-1"]},
+    {"id": "tyt-to-4", "codigo": 416, "nombre": "T. y T. de T. Ocupacional IV", "ciclo": "carrera", "columna": 2, "correlativas": ["psicopatologia"], "correlativas_final": ["tyt-to-1", "ocupacion-proceso-2", "tyt-to-3"]},
+    {"id": "tyt-to-5", "codigo": 418, "nombre": "T. y T. de T. Ocupacional V", "ciclo": "carrera", "columna": 2, "correlativas_final": ["tyt-to-1", "ocupacion-proceso-2"]},
+    {"id": "ps-social-instituciones", "codigo": 414, "nombre": "Ps. Social de las Instituciones y los grupos", "ciclo": "carrera", "columna": 3},
+    {"id": "practica-profesional-3", "codigo": 417, "nombre": "Práctica Profesional III", "ciclo": "carrera", "tipo": "practica", "columna": 3, "correlativas": ["ps-social-instituciones"], "correlativas_final": ["psicopatologia", "practica-profesional-1", "practica-profesional-2", "tyt-to-4"]},
+    {"id": "ocupacion-proceso-3", "codigo": 419, "nombre": "La Ocupación y su Proceso III", "ciclo": "carrera", "columna": 3, "correlativas_final": ["ocupacion-proceso-2", "tyt-to-3"]},
+    {"id": "practica-profesional-4", "nombre": "Práctica Profesional IV", "ciclo": "carrera", "tipo": "practica", "columna": 3, "correlativas": ["ocupacion-proceso-3"], "correlativas_final": ["practica-profesional-1", "practica-profesional-2", "practica-profesional-3", "tyt-to-5"]},
+    {"id": "metodologia-estadistica", "codigo": 420, "nombre": "Metodología de la Investigación y Estadística", "ciclo": "carrera", "columna": 3},
+    {"id": "orientacion-ejercicio-profesional", "codigo": 421, "nombre": "Orient. para el Ejercicio Profesional", "ciclo": "carrera", "columna": 3, "correlativas_final": ["tyt-to-1", "tyt-to-2", "tyt-to-3", "tyt-to-4", "tyt-to-5"]},
+    {"id": "requisito-idioma", "nombre": "Requisito Idioma", "ciclo": "carrera", "tipo": "requisito", "lleva_nota": false, "columna": 3, "correlativas_final": ["tyt-to-1", "ocupacion-proceso-1"]}
+  ],
+  "notas": [
+    "Las flechas marcan regularidad de la materia. Las correlativas marcadas como \"con final\" requieren la materia aprobada con final incluido.",
+    "Siempre que respetes el régimen de correlatividades, podés inscribirte a la cantidad de materias que quieras.",
+    "Requisito Idioma (Inglés o Francés): se puede cursar o rendir una vez aprobadas las materias 401 y 402."
+  ]
+}

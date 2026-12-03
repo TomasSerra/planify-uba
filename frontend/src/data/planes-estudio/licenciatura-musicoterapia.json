@@ -1,0 +1,62 @@
+{
+  "carrera": "licenciatura-musicoterapia",
+  "ciclos": [
+    {"id": "cbc", "nombre": "CBC", "descripcion": "Ciclo Básico Común", "color": "#e11d48", "es_cbc": true},
+    {"id": "carrera", "nombre": "Carrera", "descripcion": "Materias de la carrera", "color": "#861f5c"},
+    {"id": "practicas", "nombre": "Prácticas", "descripcion": "Prácticas Profesionales", "color": "#4c1d95"},
+    {"id": "seminarios", "nombre": "Seminarios", "descripcion": "Seminarios", "color": "#5b21b6"}
+  ],
+  "materias": [
+    {"id": "biologia", "nombre": "Biología", "ciclo": "cbc"},
+    {"id": "semiologia", "nombre": "Semiología", "ciclo": "cbc"},
+    {"id": "psicologia-cbc", "nombre": "Psicología", "ciclo": "cbc"},
+    {"id": "pensamiento-cientifico", "nombre": "Pensamiento Científico", "ciclo": "cbc"},
+    {"id": "matematica", "nombre": "Matemática", "ciclo": "cbc"},
+    {"id": "sociedad-y-estado", "nombre": "Sociedad y Estado", "ciclo": "cbc"},
+    {"id": "acreditacion-musical", "nombre": "Examen de Acreditación de Conocimientos Musicales / Curso de Formación Musical", "ciclo": "cbc", "tipo": "requisito", "lleva_nota": false},
+
+    {"id": "sociedad-instituciones", "codigo": 297, "nombre": "Sociedad e Instituciones", "ciclo": "carrera", "columna": 0},
+    {"id": "musicoterapia-1", "codigo": 293, "nombre": "Musicoterapia I", "ciclo": "carrera", "columna": 0},
+    {"id": "neurofisiopatologia", "codigo": 298, "nombre": "Neurofisiopatología", "ciclo": "carrera", "columna": 0},
+    {"id": "ciclo-vital-1", "codigo": 296, "nombre": "Ps. del Ciclo Vital I", "ciclo": "carrera", "columna": 0},
+    {"id": "tecnica-vocal-1", "codigo": 299, "nombre": "Técnica Vocal I", "ciclo": "carrera", "columna": 0},
+    {"id": "taller-guitarra", "codigo": 303, "nombre": "Taller de Guitarra", "ciclo": "carrera", "columna": 0},
+    {"id": "tecnicas-corporales", "codigo": 295, "nombre": "Técnicas Corporales", "ciclo": "carrera", "columna": 0},
+    {"id": "taller-aerofonos", "codigo": 294, "nombre": "Taller de Instrumentos Aerófonos", "ciclo": "carrera", "columna": 0},
+    {"id": "tyt-grupos", "codigo": 301, "nombre": "TyT de Grupos", "ciclo": "carrera", "columna": 1, "correlativas": ["sociedad-instituciones"]},
+    {"id": "musicoterapia-2", "codigo": 328, "nombre": "Musicoterapia II", "ciclo": "carrera", "columna": 1, "correlativas": ["musicoterapia-1"]},
+    {"id": "neuropsicopatologia", "codigo": 300, "nombre": "Neuropsicopatología", "ciclo": "carrera", "columna": 1, "correlativas": ["neurofisiopatologia"]},
+    {"id": "ciclo-vital-2", "codigo": 302, "nombre": "Ps. del Ciclo Vital II", "ciclo": "carrera", "columna": 1, "correlativas": ["ciclo-vital-1"]},
+    {"id": "tecnica-vocal-2", "codigo": 306, "nombre": "Técnica Vocal II", "ciclo": "carrera", "columna": 1, "correlativas": ["tecnica-vocal-1"]},
+    {"id": "taller-percusion", "codigo": 308, "nombre": "Taller de Instrumentos de Percusión", "ciclo": "carrera", "columna": 1},
+    {"id": "requisito-idioma", "nombre": "Requisito Idioma", "ciclo": "carrera", "tipo": "requisito", "lleva_nota": false, "columna": 1, "correlativas_final": ["musicoterapia-1"]},
+    {"id": "escuelas-psicologicas", "codigo": 311, "nombre": "Escuelas Psicológicas Contemporáneas", "ciclo": "carrera", "columna": 2, "correlativas": ["tyt-grupos", "musicoterapia-2", "neuropsicopatologia", "ciclo-vital-2"]},
+    {"id": "musicoterapia-discapacidad", "codigo": 312, "nombre": "Musicoterapia, Comunicación y Discapacidad", "ciclo": "carrera", "columna": 2, "correlativas": ["musicoterapia-2", "audioperceptiva-2"]},
+    {"id": "audioperceptiva-1", "codigo": 307, "nombre": "Audioperceptiva Aplicada I", "ciclo": "carrera", "columna": 2, "correlativas": ["neuropsicopatologia"]},
+    {"id": "audioperceptiva-2", "codigo": 310, "nombre": "Audioperceptiva Aplicada II", "ciclo": "carrera", "columna": 2, "correlativas": ["audioperceptiva-1", "ciclo-vital-2"]},
+    {"id": "antropologia-musica", "codigo": 314, "nombre": "Antropología de la Música", "ciclo": "carrera", "columna": 2, "correlativas": ["audioperceptiva-2"]},
+    {"id": "musicoterapia-educativo", "codigo": 309, "nombre": "Musicoterapia en el ámbito educativo", "ciclo": "carrera", "columna": 2, "correlativas": ["tyt-grupos", "musicoterapia-2", "audioperceptiva-1", "tecnica-vocal-2", "taller-percusion"]},
+    {"id": "psicopatologia", "codigo": 304, "nombre": "Psicopatología", "ciclo": "carrera", "columna": 3, "correlativas": ["escuelas-psicologicas"]},
+    {"id": "estadistica-metodologia", "codigo": 313, "nombre": "Estadística y Metodología de la Investigación", "ciclo": "carrera", "columna": 3, "correlativas": ["musicoterapia-2", "audioperceptiva-2"]},
+    {"id": "musicoterapia-salud-mental", "codigo": 316, "nombre": "Musicoterapia en Salud Mental", "ciclo": "carrera", "columna": 3, "correlativas": ["psicopatologia", "antropologia-musica"]},
+    {"id": "musicoterapia-3", "codigo": 315, "nombre": "Musicoterapia III", "ciclo": "carrera", "columna": 3, "correlativas": ["psicopatologia", "antropologia-musica"]},
+    {"id": "grupo-improvisacion", "codigo": 317, "nombre": "Grupo de Improvisación en Musicoterapia", "ciclo": "carrera", "columna": 3, "correlativas": ["psicopatologia", "antropologia-musica", "tecnica-vocal-2", "taller-percusion"]},
+    {"id": "tesis", "nombre": "Tesis", "ciclo": "carrera", "columna": 3},
+
+    {"id": "practica-clinica-1", "codigo": 330, "nombre": "Práctica Área Clínica Mód. I", "ciclo": "practicas", "tipo": "practica", "columna": 0},
+    {"id": "practica-clinica-2", "codigo": 331, "nombre": "Práctica Área Clínica Mód. II", "ciclo": "practicas", "tipo": "practica", "columna": 0, "correlativas": ["practica-clinica-1"]},
+    {"id": "practica-educacional-1", "codigo": 332, "nombre": "Práctica Área Educacional Mód. I", "ciclo": "practicas", "tipo": "practica", "columna": 0},
+    {"id": "practica-educacional-2", "codigo": 333, "nombre": "Práctica Área Educacional Mód. II", "ciclo": "practicas", "tipo": "practica", "columna": 0, "correlativas": ["practica-educacional-1"]},
+    {"id": "practica-emergente-1", "codigo": 334, "nombre": "Práctica Área Emergente Mód. I", "ciclo": "practicas", "tipo": "practica", "columna": 0},
+    {"id": "practica-emergente-2", "codigo": 335, "nombre": "Práctica Área Emergente Mód. II", "ciclo": "practicas", "tipo": "practica", "columna": 0, "correlativas": ["practica-emergente-1"]},
+
+    {"id": "musicoterapia-hospitalario", "codigo": 318, "nombre": "Musicoterapia en Ámbito Hospitalario", "ciclo": "seminarios", "columna": 0, "correlativas": ["psicopatologia", "musicoterapia-discapacidad", "grupo-improvisacion"]},
+    {"id": "tecnologia-informatica", "codigo": 319, "nombre": "Tecnología e Informática Aplicada a Musicoterapia", "ciclo": "seminarios", "columna": 0, "correlativas": ["psicopatologia", "escuelas-psicologicas", "grupo-improvisacion"]},
+    {"id": "gestion-salud-mental", "codigo": 321, "nombre": "Gestión y Organización en Equipo Interdisciplinario de Salud Mental", "ciclo": "seminarios", "columna": 0, "correlativas": ["musicoterapia-educativo", "musicoterapia-discapacidad", "musicoterapia-3", "musicoterapia-salud-mental"]},
+    {"id": "etica-ddhh", "codigo": 322, "nombre": "Taller de Ética Profesional y DD.HH.", "ciclo": "seminarios", "columna": 0, "correlativas": ["musicoterapia-discapacidad", "musicoterapia-3", "musicoterapia-salud-mental", "tecnologia-informatica"]}
+  ],
+  "notas": [
+    "Sólo podés inscribirte a un máximo de 5 materias por cuatrimestre.",
+    "Requisito Idioma (Inglés o Francés): se puede cursar o rendir una vez aprobada la materia 293."
+  ]
+}
