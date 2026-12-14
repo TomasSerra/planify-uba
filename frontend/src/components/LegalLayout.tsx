@@ -2,7 +2,6 @@
 // partir del funcionamiento real de la app. Antes de considerarlas definitivas
 // deberían ser revisadas por un/a abogado/a matriculado/a.
 import type { ReactNode } from "react";
-import { Header } from "@/components/Header";
 import { Seo } from "@/components/Seo";
 
 export const RESPONSABLE = {
@@ -27,10 +26,9 @@ export function LegalLayout({
   children: ReactNode;
 }) {
   return (
-    <div className="min-h-screen bg-white">
+    <div className="flex-1 bg-white">
       <Seo title={title} description={description} path={path} />
-      <Header />
-      <main className="container max-w-3xl space-y-6 px-4 pb-16 pt-8 sm:px-6">
+      <main className="container max-w-3xl space-y-6 pb-16 pt-8">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
           <p className="mt-1 text-xs text-muted-foreground">

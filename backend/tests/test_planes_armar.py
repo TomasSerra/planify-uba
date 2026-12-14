@@ -1613,3 +1613,25 @@ class TestTeoricoSeminarioLibres:
             tuple(c.id for c in p.opciones[0].cursos) for p in resp.planes
         }
         assert len(claves) == len(resp.planes) == 3
+
+
+class TestMuchosCombosSolapados:
+    """Regresión: `armar_planes` llamaba a un chequeo de reloj que sólo existe en
+    el generador de grupo, y tiraba NameError a los 256 combos examinados."""
+
+    def test_mas_de_256_combos_no_rompe(self, fake_conn):
+        # Dos materias con 20 comisiones cada una, todas el lunes 10-12:
+        # los 400 combos se solapan y ninguno sale.
+        setup_planes_db(fake_conn, [
+            make_comision_row(comision_id=materia * 100 + i, materia_codigo=materia,
+                              materia_nombre=f"M{materia}", catedra_id=materia,
+                              comision_codigo=str(i).zfill(2), dia="lunes",
+                              hora_inicio=time(10, 0), hora_fin=time(12, 0))
+            for materia in (1, 2)
+            for i in range(20)
+        ])
+        resp = armar_planes(fake_conn, _req([
+            MateriaSeleccionada(codigo=1), MateriaSeleccionada(codigo=2),
+        ]))
+        assert resp.planes == []
+        assert resp.total_generados == 400

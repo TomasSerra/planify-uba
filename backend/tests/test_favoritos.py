@@ -116,7 +116,10 @@ class TestCreateFavorite:
         # filters_data no es None.
         assert captured["params"][2] is not None
 
-    def test_persiste_nombre_y_descripcion(self, monkeypatch, fake_pool, fake_conn):
+    @pytest.mark.parametrize("nombre", ["Cursada 2do cuatri", None])
+    def test_persiste_nombre_y_descripcion(
+        self, monkeypatch, fake_pool, fake_conn, nombre
+    ):
         captured = {}
 
         def capture(sql, params):
@@ -129,10 +132,10 @@ class TestCreateFavorite:
                      rows=[{"id": 1, "created_at": datetime.now(timezone.utc)}],
                      side_effect=capture)
         body = FavoriteCreate(
-            plan=_plan_minimo(), nombre="Cursada 2do cuatri", descripcion="El que me cierra"
+            plan=_plan_minimo(), nombre=nombre, descripcion="El que me cierra"
         )
         create_favorite(body, user=AuthUser(id="uid"))
-        assert captured["params"][3] == "Cursada 2do cuatri"
+        assert captured["params"][3] == nombre
         assert captured["params"][4] == "El que me cierra"
 
     def test_sin_descripcion_persiste_none(self, monkeypatch, fake_pool, fake_conn):
@@ -177,6 +180,11 @@ class TestValidacionMeta:
 
     def test_nombre_se_trimea(self, build):
         assert build(nombre="  Mi plan  ").nombre == "Mi plan"
+
+    def test_limite_del_nombre_es_80(self, build):
+        assert build(nombre="a" * 80).nombre == "a" * 80
+        with pytest.raises(ValidationError):
+            build(nombre="a" * 81)
 
     def test_nombre_al_limite_pasa(self, build):
         assert len(build(nombre="a" * NOMBRE_MAX).nombre) == NOMBRE_MAX

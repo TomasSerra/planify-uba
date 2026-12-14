@@ -6,7 +6,7 @@ import {
   RESPONSABLE,
 } from "@/components/LegalLayout";
 
-const LAST_UPDATED = "23 de julio de 2026";
+const LAST_UPDATED = "13 de diciembre de 2026";
 
 const linkClass = "font-medium text-primary underline-offset-4 hover:underline";
 
@@ -65,8 +65,15 @@ export function Privacidad() {
               cuenta.
             </>,
             <>
-              <strong>Datos de perfil.</strong> La carrera seleccionada y el
-              nombre que el usuario decida ingresar dentro de la Plataforma.
+              <strong>Datos de perfil.</strong> La carrera seleccionada, el
+              nombre que el usuario decida ingresar dentro de la Plataforma, su
+              nombre de usuario y, si inició sesión con Google, su imagen de
+              perfil.
+            </>,
+            <>
+              <strong>Amigos y grupos.</strong> Las solicitudes de amistad, los
+              amigos, los grupos que integra y, dentro de cada grupo, los
+              filtros, las materias y los votos que cargue.
             </>,
             <>
               <strong>Datos de la transacción.</strong> En caso de contratar el
@@ -100,13 +107,39 @@ export function Privacidad() {
             "Prestar el Servicio y personalizar la experiencia según la carrera y las preferencias del usuario.",
             "Procesar y gestionar la contratación del plan Pro y sus eventuales reintegros.",
             "Habilitar el guardado de planes favoritos y la publicación de reseñas.",
+            "Permitir que los usuarios se encuentren, se agreguen como amigos y armen planes en grupo.",
             "Brindar soporte, responder consultas y comunicar cuestiones relativas al Servicio.",
             "Cumplir con obligaciones legales y prevenir usos indebidos o fraudulentos.",
           ]}
         />
       </LegalSection>
 
-      <LegalSection n={5} title="Encargados y transferencias internacionales">
+      <LegalSection n={5} title="Qué ven otros usuarios">
+        <LegalList
+          items={[
+            <>
+              <strong>En el buscador.</strong> Al confirmar su nombre de usuario
+              en la sección Amigos, cualquier usuario registrado puede encontrarlo
+              por nombre o nombre de usuario y ver su nombre, nombre de usuario,
+              carrera e imagen de perfil. Quien no lo confirmó no aparece en las
+              búsquedas.
+            </>,
+            <>
+              <strong>En los links de invitación.</strong> Quien abra un link de
+              invitación, aun sin cuenta, ve esos mismos datos de quien invita o,
+              si el link es de un grupo, de todos sus integrantes. En la
+              invitación personal se ve además si quien invita tiene el plan Pro.
+            </>,
+            <>
+              <strong>Dentro de un grupo.</strong> Los integrantes ven además los
+              filtros, las materias y los votos de los demás, y si tienen el plan
+              Pro.
+            </>,
+          ]}
+        />
+      </LegalSection>
+
+      <LegalSection n={6} title="Encargados y transferencias internacionales">
         <p>
           Para prestar el Servicio recurrimos a proveedores que actúan como
           encargados del tratamiento y que pueden almacenar y procesar datos en
@@ -139,7 +172,7 @@ export function Privacidad() {
         </p>
       </LegalSection>
 
-      <LegalSection n={6} title="Conservación y seguridad">
+      <LegalSection n={7} title="Conservación y seguridad">
         <p>
           Los datos se conservan mientras la cuenta permanezca activa y durante
           el tiempo necesario para cumplir con las finalidades descriptas y con
@@ -149,7 +182,7 @@ export function Privacidad() {
         </p>
       </LegalSection>
 
-      <LegalSection n={7} title="Derechos del titular de los datos">
+      <LegalSection n={8} title="Derechos del titular de los datos">
         <p>
           El titular de los datos tiene derecho a acceder, rectificar,
           actualizar y suprimir sus datos personales. Para ejercer estos
@@ -175,7 +208,7 @@ export function Privacidad() {
         </p>
       </LegalSection>
 
-      <LegalSection n={8} title="Datos de menores">
+      <LegalSection n={9} title="Datos de menores">
         <p>
           El Servicio está dirigido a personas mayores de edad. No recopilamos
           de forma intencional datos de menores sin la debida autorización de
@@ -185,7 +218,7 @@ export function Privacidad() {
         </p>
       </LegalSection>
 
-      <LegalSection n={9} title="Cookies y tecnologías de seguimiento">
+      <LegalSection n={10} title="Cookies y tecnologías de seguimiento">
         <p>
           El Servicio <strong>no utiliza cookies de seguimiento publicitario ni
           herramientas de analítica o rastreo de terceros</strong>. Únicamente se
@@ -195,7 +228,7 @@ export function Privacidad() {
         </p>
       </LegalSection>
 
-      <LegalSection n={10} title="Cambios en esta Política">
+      <LegalSection n={11} title="Cambios en esta Política">
         <p>
           Podemos actualizar esta Política de Privacidad para reflejar cambios en
           el Servicio o en la normativa aplicable. La versión vigente será
@@ -204,7 +237,7 @@ export function Privacidad() {
         </p>
       </LegalSection>
 
-      <LegalSection n={11} title="Contacto">
+      <LegalSection n={12} title="Contacto">
         <p>
           Ante cualquier consulta sobre esta Política o sobre el tratamiento de
           sus datos, puede escribirnos a{" "}

@@ -28,6 +28,16 @@ import {
 
 const LS_KEY = "carrera";
 
+// Mismo criterio que `_clean_photo_url` en el backend: el resto se rechaza.
+function esFotoDeGoogle(url: string | null): url is string {
+  if (!url?.startsWith("https://")) return false;
+  try {
+    return new URL(url).hostname.endsWith(".googleusercontent.com");
+  } catch {
+    return false;
+  }
+}
+
 export function CareerProvider({ children }: { children: ReactNode }) {
   const {
     user,
@@ -135,6 +145,27 @@ export function CareerProvider({ children }: { children: ReactNode }) {
       { onError: () => setAutoSaveError(true) }
     );
   }, [profileReady, meQuery.data, updateProfileMutation]);
+
+  // La foto de Google vive en Firebase; la copiamos al perfil para que la
+  // vean los amigos. Un intento por usuario y sólo si cambió.
+  const photoSyncedRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!profileReady || !user) return;
+    const photo = auth.currentUser?.photoURL ?? null;
+    if (!esFotoDeGoogle(photo) || photo === meQuery.data!.photo_url) return;
+    if (photoSyncedRef.current === user.uid) return;
+    photoSyncedRef.current = user.uid;
+    getAccessTokenSilently()
+      .then((token) => api.updateProfile({ photo_url: photo }, token))
+      .then((resp) =>
+        queryClient.setQueryData<Me | undefined>(["me", user.uid], (old) =>
+          old ? { ...old, photo_url: resp.photo_url } : old
+        )
+      )
+      .catch(() => {
+        /* no es crítico: sin foto se muestran las iniciales */
+      });
+  }, [profileReady, user, meQuery.data, getAccessTokenSilently, queryClient]);
 
   const setCarrera = useCallback(
     async (slug: string) => {

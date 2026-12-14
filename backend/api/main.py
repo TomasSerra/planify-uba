@@ -44,11 +44,19 @@ from .models import (
     MateriaOpciones,
     ProfesorRating,
 )
+from .amigos import router as amigos_router
 from .favoritos import router as favoritos_router
+from .grupos import router as grupos_router
 from .me import router as me_router
 from .pagos import router as pagos_router
 from .plan_estudio import router as plan_estudio_router
-from .planes import PlanRequest, PlanResponse, armar_planes
+from .planes import (
+    PlanRequest,
+    PlanResponse,
+    _materias_anuales,
+    _request_uses_filters,
+    armar_planes,
+)
 from .reviews import router as reviews_router
 from .subs import has_active_subscription
 
@@ -105,6 +113,8 @@ app.add_middleware(GZipMiddleware, minimum_size=500)
 # que quede por fuera de él. Ver el comentario ahí.
 
 app.include_router(me_router)
+app.include_router(amigos_router)
+app.include_router(grupos_router)
 app.include_router(pagos_router, prefix="/pagos")
 app.include_router(favoritos_router, prefix="/favoritos")
 app.include_router(plan_estudio_router, prefix="/me/plan-estudio")
@@ -565,44 +575,6 @@ def search_cursos(
         )
         for row in rows
     ]
-
-
-def _request_uses_filters(req: PlanRequest, anuales: set[int]) -> bool:
-    """Detecta si el request usa alguna feature Pro (filtros).
-
-    `anuales` son los códigos de las materias del request que se cursan todo el
-    año: ahí cátedra y comisión son gratis, porque el alumno ya está cursando una
-    comisión concreta y necesita bloquear ese horario para armar el resto.
-    """
-    # `dias_excluidos` y `solo_con_cupos` son gratis (el FE no los gatea).
-    # Pro: franjas, sedes, bache máximo, y cátedra/comisión/profesores/sede por materia.
-    if req.franjas_excluidas or req.sedes_permitidas:
-        return True
-    if req.max_bache_horas is not None:
-        return True
-    if req.min_dias_semana is not None or req.max_dias_semana is not None:
-        return True
-    if req.min_horas_dia is not None or req.max_horas_dia is not None:
-        return True
-    for m in req.materias:
-        if m.profesores is not None or m.sede is not None:
-            return True
-        # Desatar el teórico/seminario de su comisión es Pro incluso en anuales.
-        if m.teorico_libre or m.seminario_libre:
-            return True
-        if m.codigo in anuales:
-            continue
-        if m.catedra_id is not None or m.comision_codigo is not None:
-            return True
-    return False
-
-
-def _materias_anuales(conn, codigos: list[int]) -> set[int]:
-    rows = conn.execute(
-        "SELECT codigo FROM materias WHERE anual AND codigo = ANY(%s)",
-        (codigos,),
-    ).fetchall()
-    return {r["codigo"] for r in rows}
 
 
 @app.post("/planes", response_model=PlanResponse)

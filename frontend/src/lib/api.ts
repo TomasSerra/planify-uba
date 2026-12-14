@@ -15,6 +15,21 @@ import type {
   ReviewItem,
   ReviewSort,
   UserProfile,
+  AmigosResponse,
+  InvitacionAceptada,
+  InvitacionPreview,
+  SolicitudResponse,
+  UsernameDisponible,
+  UsuarioBusqueda,
+  EstadoMiembro,
+  GrupoDetalle,
+  GenerarGrupoResponse,
+  GrupoResumen,
+  GrupoInvitacionPreview,
+  DiagnosticoGrupo,
+  OpcionMateria,
+  SemanasPlan,
+  ValorVoto,
 } from "./types";
 import { reportError } from "./reportError";
 
@@ -215,12 +230,178 @@ export const api = {
     ),
   getMe: (token: string) => request<Me>("/me", undefined, token),
   updateProfile: (
-    body: { carrera?: string; nombre?: string },
+    body: {
+      carrera?: string;
+      nombre?: string;
+      username?: string;
+      photo_url?: string;
+    },
     token: string
   ) =>
     request<UserProfile>(
       "/me/profile",
       { method: "PATCH", body: JSON.stringify(body) },
+      token
+    ),
+  checkUsername: (u: string, token: string) =>
+    request<UsernameDisponible>(
+      `/usuarios/disponible?u=${encodeURIComponent(u)}`,
+      undefined,
+      token
+    ),
+  getAmigos: (token: string) =>
+    request<AmigosResponse>("/amigos", undefined, token),
+  buscarUsuarios: (q: string, token: string) =>
+    request<UsuarioBusqueda[]>(
+      `/usuarios/buscar?q=${encodeURIComponent(q)}`,
+      undefined,
+      token
+    ),
+  enviarSolicitud: (uid: string, token: string) =>
+    request<SolicitudResponse>(
+      "/amigos/solicitudes",
+      { method: "POST", body: JSON.stringify({ uid }) },
+      token
+    ),
+  aceptarSolicitud: (uid: string, token: string) =>
+    request<SolicitudResponse>(
+      `/amigos/solicitudes/${encodeURIComponent(uid)}/aceptar`,
+      { method: "POST" },
+      token
+    ),
+  borrarSolicitud: (uid: string, token: string) =>
+    request<{ ok: true }>(
+      `/amigos/solicitudes/${encodeURIComponent(uid)}`,
+      { method: "DELETE" },
+      token
+    ),
+  eliminarAmigo: (uid: string, token: string) =>
+    request<{ ok: true }>(
+      `/amigos/${encodeURIComponent(uid)}`,
+      { method: "DELETE" },
+      token
+    ),
+  getInvitacion: (code: string, token?: string | null) =>
+    request<InvitacionPreview>(
+      `/invitaciones/${encodeURIComponent(code)}`,
+      undefined,
+      token ?? undefined
+    ),
+  aceptarInvitacion: (code: string, token: string) =>
+    request<InvitacionAceptada>(
+      `/invitaciones/${encodeURIComponent(code)}/aceptar`,
+      { method: "POST" },
+      token
+    ),
+  listGrupos: (token: string) =>
+    request<GrupoResumen[]>("/grupos", undefined, token),
+  crearGrupo: (body: { nombre?: string | null; miembros: string[] }, token: string) =>
+    request<GrupoDetalle>(
+      "/grupos",
+      { method: "POST", body: JSON.stringify(body) },
+      token
+    ),
+  getInvitacionGrupo: (code: string) =>
+    request<GrupoInvitacionPreview>(
+      `/grupos/invitacion/${encodeURIComponent(code)}`
+    ),
+  unirseAGrupo: (code: string, token: string) =>
+    request<GrupoDetalle>(
+      `/grupos/invitacion/${encodeURIComponent(code)}/unirse`,
+      { method: "POST" },
+      token
+    ),
+  getGrupo: (id: string, token: string) =>
+    request<GrupoDetalle>(`/grupos/${id}`, undefined, token),
+  renombrarGrupo: (id: string, nombre: string | null, token: string) =>
+    request<GrupoDetalle>(
+      `/grupos/${id}`,
+      { method: "PATCH", body: JSON.stringify({ nombre }) },
+      token
+    ),
+  sumarMiembros: (id: string, uids: string[], token: string) =>
+    request<GrupoDetalle>(
+      `/grupos/${id}/miembros`,
+      { method: "POST", body: JSON.stringify({ uids }) },
+      token
+    ),
+  eliminarGrupo: (id: string, token: string) =>
+    request<{ ok: true }>(`/grupos/${id}`, { method: "DELETE" }, token),
+  sacarMiembro: (id: string, uid: string, token: string) =>
+    request<{ grupo_borrado: boolean }>(
+      `/grupos/${id}/miembros/${encodeURIComponent(uid)}`,
+      { method: "DELETE" },
+      token
+    ),
+  sumarMateriaGrupo: (id: string, codigo: number, token: string) =>
+    request<GrupoDetalle>(
+      `/grupos/${id}/materias`,
+      { method: "POST", body: JSON.stringify({ codigo }) },
+      token
+    ),
+  sacarMateriaGrupo: (id: string, codigo: number, token: string) =>
+    request<GrupoDetalle>(
+      `/grupos/${id}/materias/${codigo}`,
+      { method: "DELETE" },
+      token
+    ),
+  putMiEstado: (id: string, estado: EstadoMiembro, token: string) =>
+    request<{ estado: EstadoMiembro; estado_updated_at: string }>(
+      `/grupos/${id}/mi-estado`,
+      { method: "PUT", body: JSON.stringify(estado) },
+      token
+    ),
+  generarPlanesGrupo: (id: string, token: string) =>
+    request<GenerarGrupoResponse>(
+      `/grupos/${id}/planes`,
+      { method: "POST" },
+      token
+    ),
+  diagnosticoGrupo: (id: string, token: string) =>
+    request<DiagnosticoGrupo>(
+      `/grupos/${id}/diagnostico`,
+      { method: "POST" },
+      token
+    ),
+  votarPlan: (
+    id: string,
+    comunes: OpcionMateria[],
+    valor: ValorVoto,
+    token: string,
+    nombre?: string | null
+  ) =>
+    request<GrupoDetalle>(
+      `/grupos/${id}/votos`,
+      { method: "POST", body: JSON.stringify({ comunes, valor, nombre }) },
+      token
+    ),
+  semanasPlan: (id: string, key: string, token: string) =>
+    request<SemanasPlan>(
+      `/grupos/${id}/planes/${encodeURIComponent(key)}/semanas`,
+      { method: "POST" },
+      token
+    ),
+  quitarVoto: (id: string, key: string, token: string) =>
+    request<GrupoDetalle>(
+      `/grupos/${id}/votos/${encodeURIComponent(key)}`,
+      { method: "DELETE" },
+      token
+    ),
+  renombrarPlanGrupo: (
+    id: string,
+    key: string,
+    nombre: string | null,
+    token: string
+  ) =>
+    request<GrupoDetalle>(
+      `/grupos/${id}/planes/${encodeURIComponent(key)}`,
+      { method: "PATCH", body: JSON.stringify({ nombre }) },
+      token
+    ),
+  borrarPlanGrupo: (id: string, key: string, token: string) =>
+    request<GrupoDetalle>(
+      `/grupos/${id}/planes/${encodeURIComponent(key)}`,
+      { method: "DELETE" },
       token
     ),
   postPlanes: (req: PlanRequest, token?: string | null) =>
@@ -242,7 +423,7 @@ export const api = {
   addFavorito: (
     plan: Plan,
     filters: FavoriteFilters | null,
-    nombre: string,
+    nombre: string | null,
     descripcion: string | null,
     token: string
   ) =>

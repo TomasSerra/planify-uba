@@ -2,6 +2,8 @@
 
 App para armar planes de cursada combinando materias, cátedras, profesores y restricciones (días, franjas, sedes). El backend genera todas las combinaciones válidas vía producto cartesiano + filtro de solapamientos. Modelo freemium: anónimo y free igual; usuario Pro (pago 3 meses por Mercado Pago, renovable/acumulable) desbloquea filtros, favoritos y cap de 100 planes.
 
+Los usuarios logueados se suman como **amigos** (@usuario único, solicitudes, link de invitación) y arman **planes en grupo**: materias en común en la misma comisión para todos, más las propias de cada uno, respetando los filtros de cada integrante. Crear grupos es Pro.
+
 Cubre las cuatro carreras de la Facultad de Psicología (UBA): Licenciatura en Psicología, Profesorado en Psicología, Licenciatura en Musicoterapia y Licenciatura en Terapia Ocupacional. El usuario elige carrera (modal forzado la primera vez) y eso filtra materias y sedes disponibles.
 
 ## Tracking
@@ -33,19 +35,22 @@ Local: Docker Compose levanta todo. El service account de Firebase vive en `back
 
 ```
 backend/
-  api/           FastAPI (main.py, planes.py, auth.py, me.py, subs.py, pagos.py, favoritos.py, plan_estudio.py, models.py, db.py)
+  api/           FastAPI (main.py, planes.py, auth.py, me.py, amigos.py, grupos.py, subs.py, pagos.py, favoritos.py, plan_estudio.py, models.py, db.py)
   scraper/       discovery + parse + insert
-  schema.sql     DDL (carreras, user_profile, materias, catedras, cursos, comision_obliga, subscriptions, favorite_plans, plan_estudio_progreso)
+  schema.sql     DDL (carreras, user_profile, materias, catedras, cursos, comision_obliga, subscriptions, favorite_plans, plan_estudio_progreso, friend_requests, friendships, plan_groups + plan_group_*)
   firebase-sa.json   (gitignored) service account de Firebase Admin
 frontend/
   src/
-    pages/       Home.tsx, Favoritos.tsx, PlanesEstudio.tsx
+    pages/       Home.tsx, Favoritos.tsx, PlanesEstudio.tsx, Amigos.tsx, Grupo.tsx
     components/
       AuthProvider.tsx, AuthDialog.tsx          modal login/signup
       PaywallProvider.tsx                       dialog de pago
       CareerProvider.tsx, CarreraSelector.tsx   selección de carrera (modal forzado 1ra vez)
-      Header, Footer, MateriaSelector, MateriaCard, CalendarioPlan, CalendarioPlanSkeleton,
-      RestriccionesPanel, PlanNavigator, HistorialPopover, ui/*
+      AppLayout, Sidebar, navegacion          barra lateral (desktop) + barra con hamburguesa (mobile)
+      Footer (sólo ContactLinks), MateriaSelector, MateriaPicker, MateriaCard, CalendarioPlan,
+      CalendarioPlanSkeleton, RestriccionesPanel, PlanNavigator, HistorialPopover, ui/*
+      amigos/                                   avatar, filas, link + QR, @usuario, invitación
+      grupos/                                   lista, integrantes, materias, filtros, resultados, votos, diagnóstico
       plan-estudio/                             diagrama (desktop), lista + drawer (mobile), editor de materia
     data/planes-estudio/ JSON por carrera: ciclos, materias y correlativas (editables a mano)
     lib/
@@ -59,6 +64,9 @@ frontend/
       planEstudio.ts     carga de los JSON de planes de estudio + desbloqueo de correlativas + promedios
       usePlanProgreso.ts query + mutation optimista del progreso del plan de estudio
       planHistory.ts     persistencia del historial de planes
+      useAmigos.ts       amigos, búsqueda, solicitudes, link de invitación
+      useGrupos.ts       grupos (sin polling: refetch al entrar, al volver el foco y al generar) + mutations que devuelven el grupo
+      useMiEstado.ts     estado propio en un grupo con autosave
       useIsTouchDevice.ts
       paywall.ts         hook para abrir el PaywallDialog
 docker-compose.yml
@@ -88,6 +96,10 @@ URLs locales: FE `http://localhost:5173`, API `http://localhost:8000`, Swagger `
 - `comision_obliga(comision_id, obliga_a_id)` — many-to-many: una comisión puede obligar a 1 o 2 cursos (teórico/seminario) de la misma cátedra. El scraper resuelve esto con matching difuso (cobertura ~99.95%).
 - `subscriptions(clerk_user_id, valid_from, valid_until, mp_payment_id, mp_external_reference, ...)` — pagos de MP. `clerk_user_id` es nombre histórico: hoy almacena el `uid` de Firebase (string opaco). No hay tabla `users` propia.
 - `favorite_plans(clerk_user_id, plan_data, filters_data, ...)` — planes guardados por usuarios Pro.
+- `user_profile` suma `username` (único, minúsculas; se genera lazy desde el nombre y se confirma la primera vez que entrás a Amigos), `invite_code` (secreto del link `/i/:code`) y `photo_url`.
+- `friend_requests(from_uid, to_uid)` y `friendships(uid_a, uid_b)` con `uid_a < uid_b`. Una solicitud mutua se convierte en amistad; abrir el link de invitación de alguien te hace su amigo al instante.
+- `plan_groups.invite_code` es el secreto del link `/g/:code`: quien lo abre entra al grupo sin necesidad de ser amigo.
+- `plan_groups(id, nombre, carrera, created_by)` — `created_by` es el admin y se transfiere al salir. `plan_group_members(group_id, uid, estado JSONB, estado_updated_at, last_seen_at)`: `estado` son los filtros, preferencias sobre las materias en común y materias propias de ese integrante. `plan_group_materias` = materias en común, una fila por materia. `plan_group_planes` (con `created_by`, quién lo guardó) + `plan_group_votos` (`valor` 1 = "Me sirve", -1 = "No me sirve") = planes guardados; el que tiene "Me sirve" de todos es el elegido. Detalle en [backend/CLAUDE.md](backend/CLAUDE.md#amigos-y-grupos).
 - `plan_estudio_progreso(uid, carrera, materia_id, estado, nota, nombre)` — progreso de cada usuario logueado en el plan de estudio interactivo (`/planes-estudio`), por carrera. `estado ∈ {cursando, regularizada, aprobada}`; `pendiente` es la ausencia de fila. `materia_id` es el slug del JSON del FE (`frontend/src/data/planes-estudio/`): el plan en sí (ciclos, materias, correlativas) **no vive en la DB**. Detalle en [frontend/CLAUDE.md](frontend/CLAUDE.md#plan-de-estudio-interactivo).
 
 Una "opción" para una materia = (comisión + el teórico/seminario que la acompaña). Un "plan" = una opción por cada materia seleccionada, sin solapamientos horarios. Qué teórico/seminario acompaña a cada comisión no siempre es el que obliga: los filtros Pro `teorico_libre` / `seminario_libre` la dejan ir con cualquiera de su cátedra, y cuando no hay obligación la regla depende del tipo — detalle en [backend/CLAUDE.md](backend/CLAUDE.md#teórico-y-seminario-libres).
@@ -112,7 +124,8 @@ Una "opción" para una materia = (comisión + el teórico/seminario que la acomp
 
 ## Archivos por dominio (más detalle en `backend/CLAUDE.md` y `frontend/CLAUDE.md`)
 
-- Generador de planes: [backend/api/planes.py](backend/api/planes.py).
+- Generador de planes (individual, en grupo y diagnóstico): [backend/api/planes.py](backend/api/planes.py).
+- Amigos y grupos: [backend/api/amigos.py](backend/api/amigos.py), [backend/api/grupos.py](backend/api/grupos.py), [frontend/src/pages/Grupo.tsx](frontend/src/pages/Grupo.tsx).
 - Endpoints API: [backend/api/main.py](backend/api/main.py).
 - Auth backend: [backend/api/auth.py](backend/api/auth.py).
 - Modal de login/signup: [frontend/src/components/AuthDialog.tsx](frontend/src/components/AuthDialog.tsx).

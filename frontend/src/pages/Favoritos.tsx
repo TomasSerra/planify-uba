@@ -30,7 +30,6 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { CalendarioPlan, PlanLeyenda } from "@/components/CalendarioPlan";
 import { ErrorState } from "@/components/ErrorState";
 import { FavoritoFormDialog } from "@/components/FavoritoFormDialog";
-import { Header } from "@/components/Header";
 import { Seo } from "@/components/Seo";
 import { api } from "@/lib/api";
 import { useSubscription } from "@/lib/useSubscription";
@@ -300,16 +299,15 @@ export function Favoritos() {
   }
 
   return (
-    <div className="min-h-screen bg-background">
+    <div className="flex-1">
       <Seo
         title="Planes guardados | Planify"
         description="Tus combinaciones de cursada favoritas guardadas en Planify."
         path="/favoritos"
         noindex
       />
-      <Header />
 
-      <main className="container max-w-6xl space-y-6 px-4 pb-8 pt-8 sm:px-6">
+      <main className="container space-y-6 pb-8 pt-8">
         <div>
           <h1 className="text-xl font-semibold tracking-tight">
             Planes guardados

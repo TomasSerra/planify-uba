@@ -189,6 +189,9 @@ export interface Carrera {
 export interface UserProfile {
   carrera: string | null;
   nombre: string | null;
+  username: string | null;
+  username_confirmado: boolean;
+  photo_url: string | null;
 }
 
 export interface SubscriptionState {
@@ -199,7 +202,58 @@ export interface SubscriptionState {
 export interface Me {
   carrera: string | null;
   nombre: string | null;
+  // null sólo mientras el perfil no tiene nombre (el backend lo genera lazy).
+  username: string | null;
+  // false → el UsernameDialog se abre la primera vez que entra a Amigos.
+  username_confirmado: boolean;
+  invite_code: string | null;
+  photo_url: string | null;
   subscription: SubscriptionState;
+  solicitudes_pendientes: number;
+  grupos_con_novedades: number;
+}
+
+// --- Amigos ------------------------------------------------------------------
+
+export type Relacion = "ninguna" | "enviada" | "recibida" | "amigos";
+
+export interface UsuarioPublico {
+  uid: string;
+  nombre: string | null;
+  username: string | null;
+  carrera: string | null;
+  photo_url: string | null;
+}
+
+export interface UsuarioBusqueda extends UsuarioPublico {
+  relacion: Relacion;
+}
+
+export interface AmigosResponse {
+  amigos: UsuarioPublico[];
+  recibidas: UsuarioPublico[];
+  enviadas: UsuarioPublico[];
+}
+
+export interface UsernameDisponible {
+  disponible: boolean;
+  motivo: "invalido" | "reservado" | "tomado" | null;
+  sugerencias: string[];
+}
+
+export interface SolicitudResponse {
+  estado: "enviada" | "amigos" | "ya_eran";
+}
+
+export interface InvitacionPreview {
+  usuario: UsuarioPublico;
+  es_pro: boolean;
+  relacion: Relacion | "propio" | null;
+}
+
+export interface InvitacionAceptada {
+  estado: "amigos" | "ya_eran";
+  usuario: UsuarioPublico;
 }
 
 // --- Progreso del plan de estudio -------------------------------------------
@@ -293,3 +347,150 @@ export const SEDES: Array<{ codigo: string; nombre: string }> = [
   { codigo: "AV", nombre: "Avellaneda" },
   { codigo: "EC", nombre: "Eco" },
 ];
+
+// --- Grupos ------------------------------------------------------------------
+
+// Filtros de un integrante sobre una materia en común (MateriaSeleccionada sin
+// el código, que es la clave del dict).
+export type PreferenciaMateria = Omit<MateriaSeleccionada, "codigo">;
+
+export interface EstadoMiembro {
+  dias_excluidos: string[];
+  franjas_excluidas: FranjaExcluida[];
+  sedes_permitidas: string[];
+  max_bache_horas: number | null;
+  min_dias_semana: number | null;
+  max_dias_semana: number | null;
+  min_horas_dia: number | null;
+  max_horas_dia: number | null;
+  solo_con_cupos: boolean;
+  preferencias: Record<string, PreferenciaMateria>;
+  propias: MateriaSeleccionada[];
+}
+
+export interface MiembroGrupo {
+  usuario: UsuarioPublico;
+  es_pro: boolean;
+  estado: EstadoMiembro;
+  estado_updated_at: string | null;
+  joined_at: string;
+}
+
+export interface MateriaGrupo {
+  codigo: number;
+  nombre: string;
+  anual: boolean;
+  added_by: string;
+  con_oferta: boolean;
+}
+
+export interface GrupoDetalle {
+  id: string;
+  nombre: string | null;
+  carrera: string;
+  admin_uid: string;
+  miembros: MiembroGrupo[];
+  materias: MateriaGrupo[];
+  solo_lectura: boolean;
+  soy_admin: boolean;
+  planes_votados: PlanVotado[];
+  // Key del plan que votaron todos los integrantes actuales.
+  elegido: string | null;
+  // Secreto del link /g/:code. Sólo llega a los integrantes Pro.
+  invite_code: string | null;
+}
+
+export interface GrupoInvitacionPreview {
+  nombre: string | null;
+  carrera: string;
+  miembros: UsuarioPublico[];
+  lleno: boolean;
+  solo_lectura: boolean;
+}
+
+// Plan guardado en el grupo: quien lo guarda le da "Me sirve" y los demás
+// votan "Me sirve" (likes) o "No me sirve" (dislikes).
+export interface PlanVotado {
+  key: string;
+  comunes: OpcionMateria[];
+  likes: string[];
+  dislikes: string[];
+  // null si quien lo guardó ya no está en el grupo.
+  guardado_por: string | null;
+  guardado_at: string;
+  // Lo pone cualquier integrante. null: se titula "Plan de Ana".
+  nombre: string | null;
+  // false: cambiaron las materias en común desde que se guardó (es una foto).
+  al_dia: boolean;
+}
+
+export type ValorVoto = 1 | -1;
+
+// La semana de cada integrante en un plan guardado, con sus propias de ahora.
+export interface SemanasPlan {
+  // Por uid: cómo encajan sus propias (hasta 5 para quien pidió, 1 para el
+  // resto). Sin propias: [[]]. Lista vacía: no le entran.
+  por_miembro: Record<string, OpcionMateria[][]>;
+  // Propias que sus filtros dejan sin opciones aun sin el plan.
+  sin_opciones: { uid: string | null; codigo: number }[];
+  truncado: boolean;
+}
+
+export interface GrupoResumen {
+  id: string;
+  nombre: string | null;
+  carrera: string;
+  miembros: UsuarioPublico[];
+  n_materias: number;
+  novedades: boolean;
+  solo_lectura: boolean;
+  soy_admin: boolean;
+  elegido: boolean;
+  updated_at: string;
+}
+
+export interface PlanGrupo {
+  key: string;
+  comunes: OpcionMateria[];
+  // Por uid: completaciones de sus materias propias (hasta 5 para quien
+  // generó, 1 para el resto). Sin propias: [[]].
+  por_miembro: Record<string, OpcionMateria[][]>;
+}
+
+export interface GrupoPlanResponse {
+  planes: PlanGrupo[];
+  total_generados: number;
+  truncado: boolean;
+  // uid null = problema del grupo (sin oferta, intersección vacía, cupos).
+  sin_opciones: { uid: string | null; codigo: number }[];
+}
+
+// La página del grupo no hace polling: generar trae además el grupo como está
+// ahora, así se ve lo que cambiaron los demás.
+export interface GenerarGrupoResponse extends GrupoPlanResponse {
+  grupo: GrupoDetalle;
+}
+
+export type FiltroRelajable =
+  | "dias_excluidos"
+  | "franjas_excluidas"
+  | "sedes_permitidas"
+  | "max_bache_horas"
+  | "dias_semana"
+  | "horas_dia"
+  | "solo_con_cupos";
+
+export interface Relajacion {
+  tipo: "filtro" | "preferencia" | "propia" | "comun";
+  uid: string | null;
+  codigo: number | null;
+  filtro: FiltroRelajable | null;
+  planes: number;
+  // Llegó al tope del diagnóstico: se muestra "50+".
+  mas: boolean;
+}
+
+export interface DiagnosticoGrupo {
+  sugerencias: Relajacion[];
+  completo: boolean;
+}

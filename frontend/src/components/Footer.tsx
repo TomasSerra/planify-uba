@@ -18,16 +18,19 @@ export function TikTokIcon({ className }: { className?: string }) {
 export function ContactLinks({
   orientation = "row",
 }: {
-  orientation?: "row" | "col";
+  orientation?: "row" | "col" | "compact";
 }) {
   const vertical = orientation === "col";
+  const compact = orientation === "compact";
   return (
     <div
       className={cn(
         "flex text-xs text-muted-foreground",
         vertical
           ? "flex-col gap-4"
-          : "flex-col items-center gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-x-6 sm:gap-y-3",
+          : compact
+            ? "flex-wrap items-center gap-x-4 gap-y-3"
+            : "flex-col items-center gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-x-6 sm:gap-y-3",
       )}
     >
       <div
@@ -38,17 +41,21 @@ export function ContactLinks({
       >
         <a
           href="mailto:planify.uni@gmail.com"
+          aria-label="Email"
+          title="Email"
           className="inline-flex items-center gap-1.5 transition-colors hover:text-foreground"
         >
           <Mail className="size-4" />
-          planify.uni@gmail.com
+          {!compact && "planify.uni@gmail.com"}
         </a>
         <a
           href="mailto:planify.uni@gmail.com"
+          aria-label="Ayuda"
+          title="Ayuda"
           className="inline-flex items-center gap-1.5 transition-colors hover:text-foreground"
         >
           <Headset className="size-4" />
-          Ayuda
+          {!compact && "Ayuda"}
         </a>
       </div>
       <div
@@ -57,6 +64,7 @@ export function ContactLinks({
           vertical
             ? "flex-col items-start gap-3"
             : "flex-wrap items-center gap-x-4 gap-y-2",
+          compact && "order-last basis-full",
         )}
       >
         <Link
@@ -101,15 +109,5 @@ export function ContactLinks({
         </a>
       </div>
     </div>
-  );
-}
-
-export function Footer() {
-  return (
-    <footer className="hidden border-t border-border bg-card sm:block">
-      <div className="container py-4">
-        <ContactLinks orientation="row" />
-      </div>
-    </footer>
   );
 }
