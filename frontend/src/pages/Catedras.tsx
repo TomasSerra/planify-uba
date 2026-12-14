@@ -95,7 +95,7 @@ export function Catedras() {
   const q = searchParams.get("q")?.trim() ?? "";
   const sort =
     SORT_OPTIONS.find((option) => option.value === searchParams.get("sort"))
-      ?.value ?? "mejores";
+      ?.value ?? "mas_resenas";
   const [searchInput, setSearchInput] = useState(q);
   const [reviewOpen, setReviewOpen] = useState(false);
   const previousCarrera = useRef<typeof carrera>();
