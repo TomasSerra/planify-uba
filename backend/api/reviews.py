@@ -142,7 +142,7 @@ _ORDER_BY: dict[str, str] = {
 def list_catedras(
     carrera: str = Query(..., description="Slug de carrera"),
     q: str | None = Query(None, description="Busca en materia, titular o número"),
-    sort: SortKey = Query("mejores"),
+    sort: SortKey = Query("mas_resenas"),
     page: int = Query(1, ge=1),
 ) -> CatedraRankPage:
     offset = (page - 1) * RANK_PAGE_SIZE
