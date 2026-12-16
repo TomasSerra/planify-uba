@@ -1,26 +1,31 @@
 # Frontend — Vite + React + TypeScript
 
-SPA con tres rutas (`Home`, `Favoritos`, `PlanesEstudio`) que consume la API de FastAPI. shadcn/ui sobre Tailwind con primario `#861f5c`. Hosteada en Vercel.
+SPA (generador, favoritos, plan de estudio, recomendaciones, amigos y grupos) que consume la API de FastAPI. shadcn/ui sobre Tailwind con primario `#861f5c`. Hosteada en Vercel.
 
 ## Estructura
 
 ```
 frontend/src/
   main.tsx               entrypoint (QueryClient + Router + AlertProvider + AuthProvider)
-  App.tsx                rutas (Home, Favoritos, PlanesEstudio, /pago-exitoso, /pago-error)
+  App.tsx                rutas, todas dentro de AppLayout (Home, Favoritos, PlanesEstudio, /amigos[/grupos|/solicitudes], /grupos/:id, /i/:code, /g/:code, /pago-exitoso, /pago-error)
   pages/
     Home.tsx             selector + filtros + calendario
     Favoritos.tsx        listado de planes guardados (Pro)
     PlanesEstudio.tsx
+    Amigos.tsx           pestañas Amigos · Grupos · Solicitudes (por ruta) + riel con tu link
+    Grupo.tsx            página de un grupo: integrantes, materias, filtros, generar, resultados, votos
   components/
     AuthProvider.tsx     React Context + monta <AuthDialog> global
     AuthDialog.tsx       modal login/signup sobre la app (sin nueva ruta)
     PaywallProvider.tsx  dialog de pago (MP)
     CareerProvider.tsx   monta el Context de carrera + modal forzado de selección
     CarreraSelector.tsx  UI para elegir/cambiar carrera
-    Header.tsx           tabs + user menu + boton "Hacete Pro"
-    Footer.tsx
-    MateriaSelector.tsx  popover de búsqueda + lista de materias agregadas
+    AppLayout.tsx        Sidebar en desktop (≥821px) + barra de arriba con hamburguesa/Sheet en mobile
+    Sidebar.tsx          navegación lateral colapsable, "Hacete Pro"/estado Pro y menú de cuenta
+    navegacion.tsx       ítems de navegación, badge de Amigos, menú de cuenta (compartidos por las dos)
+    Footer.tsx           sólo exporta ContactLinks (se muestran en el menú de cuenta)
+    MateriaPicker.tsx    buscador de materias (popover en desktop, drawer en mobile)
+    MateriaSelector.tsx  MateriaPicker + lista de MateriaCard
     MateriaCard.tsx      card por materia con dropdowns Cátedra, Profesores, Sede (+ Comisión en anuales)
     RestriccionesPanel.tsx  días, franjas, sedes (gateado por paywall)
     CalendarioPlan.tsx   grilla 7-23 hs × días, bloques absolute-positioned
@@ -33,6 +38,12 @@ frontend/src/
       PlanLista.tsx      mobile: tabs por ciclo + lista + drawer de edición
       MateriaEditor.tsx  estado, nota, nombre, correlativas (compartido por popover y drawer)
       estado.tsx         estilos por estado + leyenda
+    amigos/              UserAvatar/AvatarPile, UsuarioFila, CompartirLink (copiar, WhatsApp, QR), UsernameDialog,
+                         AgregarAmigosDialog, PerfilInvitacionCard, InvitacionDialog
+    grupos/              GruposLista, ElegirAmigosDialog, MiembrosBar, MateriasGrupo, FiltrosGrupo,
+                         SelectorSegmentado (pastillas para elegir vista/integrante), ResultadosGrupo, PlanesGuardados (+ BannerElegido),
+                         votos (BotonesVoto, VotantesConEstado), MiniSemana, NavegadorPropias, DiagnosticoGrupo,
+                         CursasConAmigosCard, resumen.ts (frases de filtros)
     ui/                  shadcn primitives (button, popover, command, dialog, input, label, ...)
   lib/
     api.ts               fetch wrapper, baseURL desde VITE_API_URL
@@ -45,6 +56,10 @@ frontend/src/
     planEstudio.ts       carga de los JSON de planes de estudio, desbloqueo de correlativas, promedios
     usePlanProgreso.ts   query + mutation optimista de /me/plan-estudio
     planHistory.ts       persistencia del historial de planes
+    useAmigos.ts         amigos, búsqueda (debounce 400 ms), solicitudes con update optimista, link de invitación
+    useGrupos.ts         useGrupos / useGrupo (sin polling; refetch al volver el foco) / useGrupoMutation (refetch del grupo si falla) / useSemanasPlan
+    useMiEstado.ts       estado propio en un grupo con autosave
+    useMinWidth.ts       media query como hook
     useIsTouchDevice.ts  detección de dispositivo táctil
     paywall.ts           hook para abrir el PaywallDialog
     alert.tsx            dialog de alert global
@@ -76,6 +91,7 @@ tailwind.config.ts
 
 - **Castellano** en UI y comentarios. Identificadores en inglés salvo dominio (materia, cátedra, profesor, plan, franja, sede).
 - **Tailwind**: utilidades inline. Sin CSS modules. Para clases dinámicas usar `cn()` de `lib/utils.ts`.
+- **Ancho y padding de página**: todas las páginas usan `container` pelado en el `<main>` (padding lateral `1rem` / `1.5rem` desde `sm` y máximo 1280px, definidos en `tailwind.config.ts`), igual que el header mobile. No agregar `px-*` ni `max-w-*` propios; la única excepción son las legales (`LegalLayout`, `max-w-3xl` por legibilidad).
 - **Estado de página** vive en `Home.tsx`. Hijos comunican via callbacks `onChange`. Sin librería de state management — la app es chica.
 - **Sentinel de profesores**: `string[] | null`. `null` = todos (no filtrar), `[]` = ninguno (cero opciones), lista = subset explícito. Mantener consistente con backend.
 - **Vigencia**: armar planes usa sólo la oferta vigente; reseñar usa todo. `MateriaSelector` filtra por `cant_catedras_vigentes > 0` y `MateriaCard` por `catedra.vigente`, pero `ReviewDialog` a propósito **no filtra** — se puede reseñar una cursada de un cuatrimestre que ya pasó.
@@ -85,8 +101,32 @@ tailwind.config.ts
 - **`DATA_VERSION`** (`lib/api.ts`): versión del catálogo (`/carreras`, `/materias`, `/materias/{cod}/opciones`). Viaja como `?v=` en la URL **y** como versión del cache de localStorage. Como el backend sirve esos endpoints con `Cache-Control: public` ([_set_static_cache](../backend/api/main.py)), cambiar la URL es la única forma de saltear el cache del browser y del CDN: sin eso, bumpear sólo la versión de localStorage fuerza un refetch que vuelve a recibir el body viejo. **Bumpearla cuando** cambie el shape de esos payloads o cuando haga falta que los usuarios vean datos nuevos ya mismo (último bump: comisiones partidas — `/materias/{cod}/opciones` pasó a traer los profesores y sedes de todos los encuentros de una comisión, no sólo los del primero). Al arrancar un cuatrimestre el orden es **correr el scraper primero y bumpear + deployar después**: si se hace al revés queda cacheado el snapshot previo al sweep, que trae el campo de vigencia (y por eso pasa el chequeo de `fetchFresco`) pero con todas las cátedras todavía vigentes.
 - **Calendario**: rango fijo `7:00 → 23:00`. `PIXELS_PER_HOUR = 32`. Las etiquetas de hora se renderizan absolute (16 etiquetas para 16 marcas, sobre 16 slots de hora). Bloques de cursos posicionados absolute con `top` y `height` calculados.
 - **Botón "Generar"**: deshabilitado si no cambió ningún filtro desde la última generación. La firma se calcula con `JSON.stringify` de los inputs en `Home.tsx`.
-- **Favoritos con nombre y descripción**: guardar un plan abre `FavoritoFormDialog` (nombre obligatorio, máx. 80; descripción opcional, máx. 300 — mismos límites que `FavoriteMeta` en el backend). El mismo dialog se reusa para editar desde la card, vía `mode`. **`Favorite.nombre` y `.descripcion` son nullables**: los planes guardados antes de esta feature no los tienen y la card los muestra como *"Sin nombre"* en itálica. El botón de la card de Home sigue siendo toggle — el modal aparece sólo al guardar, quitar es directo. La cabecera colapsada muestra fecha + nombre + descripción + `PlanLeyenda` compacta sin cátedra; cátedra y chips de filtros viven dentro del accordion. El calendario del accordion va con **`showCupos={false}`**: las vacantes viajan dentro de `plan_data`, así que en un favorito son las del momento en que se guardó y mostrarlas sería mentir. El prop se corta en el `useMemo` que arma `CursoConContexto` (`sinCupos` en `false` y `cuposRestantes` en `null`), no en cada render — con eso se apagan de una vez el contador, el cartel de "Sin cupos disponibles" y el triangulito sobre el bloque.
+- **Favoritos con nombre y descripción**: guardar un plan abre `FavoritoFormDialog` (nombre, máx. 80, que al guardar se puede saltear con "Omitir" y al editar es obligatorio; descripción opcional, máx. 300 — mismos límites que `FavoriteMeta` en el backend). El mismo dialog se reusa para editar desde la card, vía `mode`. **`Favorite.nombre` y `.descripcion` son nullables**: los planes guardados con "Omitir" o antes de esta feature no tienen nombre y la card los muestra como *"Sin nombre"* en itálica. El botón de la card de Home sigue siendo toggle — el modal aparece sólo al guardar, quitar es directo. La cabecera colapsada muestra fecha + nombre + descripción + `PlanLeyenda` compacta sin cátedra; cátedra y chips de filtros viven dentro del accordion. El calendario del accordion va con **`showCupos={false}`**: las vacantes viajan dentro de `plan_data`, así que en un favorito son las del momento en que se guardó y mostrarlas sería mentir. El prop se corta en el `useMemo` que arma `CursoConContexto` (`sinCupos` en `false` y `cuposRestantes` en `null`), no en cada render — con eso se apagan de una vez el contador, el cartel de "Sin cupos disponibles" y el triangulito sobre el bloque.
 - **Nada de widgets nativos del SO**: no usar `<input type="time|date|datetime-local|month|week|color|file">`, `<select>` nativo ni `showPicker()`. Buena parte del tráfico entra por el link en bio de Instagram y TikTok, que abren la página en su navegador embebido, y ahí el picker nativo tira abajo el webview: la app se cierra y el usuario pierde todo lo cargado. Fue el caso del selector de franjas horarias, hoy resuelto con `TimeSelect` ([RestriccionesPanel.tsx](src/components/RestriccionesPanel.tsx)) sobre el `Select` de Radix. `type="number"` sí es seguro (no abre picker, solo cambia el teclado).
+
+## Navegación
+
+`AppLayout` envuelve todas las rutas. Desde `wide` (821px) hay barra lateral; abajo, la barra de arriba con hamburguesa. La barra se colapsa a íconos (72px, con tooltip CSS) y la preferencia vive en localStorage `planify:sidebar-colapsada`; sin preferencia guardada arranca expandida desde 1280px. Las páginas ya no renderizan header propio y usan `flex-1` en vez de `min-h-screen`. El ítem Amigos lleva un badge = `solicitudes_pendientes + grupos_con_novedades` de `/me`, y se marca activo también en `/grupos/:id`.
+
+## Amigos y grupos
+
+Reglas de negocio (Pro, solo lectura, algoritmo, votos) en [backend/CLAUDE.md](../backend/CLAUDE.md#amigos-y-grupos). Del lado del FE:
+
+- **@usuario**: la primera vez que entrás a Amigos, `UsernameDialog` en modo `confirmar` (forzado, como el de carrera) con el que generó el backend. Mismo regex que el backend sólo para feedback inmediato.
+- **Link `/i/:code`**: renderiza `Home` + `InvitacionDialog`. Sin sesión guarda el código en sessionStorage `planify:invitacion-pendiente`, abre el signup y acepta al volver, después de los modales forzados de nombre y carrera.
+- **Link `/g/:code`** (link del grupo): renderiza `Home` + `InvitacionGrupoDialog`. Con sesión y perfil completo se une solo y navega a `/grupos/:id`; sin sesión muestra el grupo y "Crear cuenta y unirme" / "Ya tengo cuenta", y al volver del login (después de los modales forzados) se une solo. Lo comparten los integrantes Pro desde el "+" del grupo (`LinkGrupo` arriba de `ElegirAmigosDialog`).
+- **No hay toasts**: copiar muestra "¡Copiado!" inline y los errores van por `useAlert`.
+- **Página del grupo** (`Grupo.tsx`) reusa los componentes del generador para que no sean dos UIs distintas:
+  - Las dos columnas (materias y filtros) arrancan con `SelectorSegmentado`, el mismo control de pastillas de "Ver la semana de", y muestran **una vista por vez**. En desktop el selector reemplaza al título de la card; en mobile va debajo del título colapsable.
+  - Materias: **En común** | **Tuyas**. "En común" usa `MateriaCard` con `comun` (borde primario), `subtitulo` ("La sumó X") y `pie` (cómo la filtraron los demás). Sus selecciones son las **preferencias** propias sobre esa materia. "Tuyas" es `MateriaSelector` tal cual, excluyendo las comunes. Tope de 10 entre las dos. Las propias de los demás no se muestran acá (se ven en su semana del calendario).
+  - Filtros: **Vos** primero y después cada integrante. Los tuyos son `RestriccionesPanel` tal cual; los de otro, el mismo panel con `readOnly` (`<fieldset disabled>`, sin Agregar/Limpiar/borrar) e `isPaid` forzado para que no aparezcan candados sobre filtros ajenos. Arriba, un aviso si todavía no cargó nada o si no tiene Pro y usa filtros Pro (al generar sólo le cuentan días y cupos).
+  - `CalendarioPlan` con `materiasPropias`: las propias del integrante que se mira van punteadas y las comunes con el ícono de grupo. "Ver la semana de" cambia de integrante; las comunes van primero en `opciones` para que su color no cambie entre semanas.
+- **Autosave** (`useMiEstado`): el estado propio se edita local y se manda 1,5 s después del último cambio (nada si quedó igual a lo guardado). Se inicializa **una sola vez por grupo**: los refetch del grupo no lo pisan. "Generar" hace `flush` antes de pedir planes, y `leer()` da lo último editado aunque React no haya re-renderizado (lo usa "Aplicar" del diagnóstico, que edita y regenera en el mismo click).
+- **Cambios de otros**: **no hay polling** (una pestaña abierta mantendría despierta la DB de Neon). Lo de los demás aparece al entrar, al volver el foco, con la respuesta de cada acción propia y al generar: `POST /grupos/{gid}/planes` devuelve también el `grupo`, que se escribe en el cache y es de donde sale la foto (`estado_updated_at` de cada uno + comunes). Si después cambia, aparece "X cambió sus filtros · Volver a generar". Cualquier error de una acción del grupo (o del autosave) vuelve a pedir el grupo, porque lo más probable es que la pantalla esté vieja.
+- **Solo lectura**: banner ámbar con "Hacete Pro" y los controles dentro de `<fieldset disabled className="contents">`.
+- **Planes guardados y votos**: en el header de resultados, "Guardar en el grupo" (= tu "Me sirve"); si ya está guardado, `VotantesConEstado` + `BotonesVoto` ("No me sirve" / "Me sirve"; tocar el voto que tenés lo saca). `PlanesGuardados` es un **dialog** que abre el botón "Guardados" del encabezado (al lado de `MiembrosBar`, con contador y un punto si te falta votar alguno). Adentro es **lista + detalle**: en desktop (`useMinWidth(821)`) lista de 240px con `MiniSemana` (sólo comunes, sin pedir nada) y detalle al lado; en mobile el dialog ocupa la pantalla y el detalle reemplaza a la lista, con los botones de voto fijos abajo. Sacar el voto **no borra** el plan: el menú ⋯ (en la card y en el detalle) tiene "Eliminar plan", sólo para quien lo guardó o el admin. El detalle pide `useSemanasPlan` (la key lleva los `estado_updated_at` de todos, así se recalcula cuando alguien cambia filtros o propias) y muestra "Semana de" + `NavegadorPropias` + `CalendarioPlan` con `showCupos={false}` (es una foto), con un aviso ámbar si a alguien no le entran sus propias. **El orden de la lista se congela** mientras no cambie el conjunto de planes, para que votar no mueva la card de abajo del dedo. Con elegido, `BannerElegido` va arriba de todo con las comisiones en las que anotarse.
+- **Diagnóstico**: con 0 planes, `DiagnosticoGrupo` pide `/diagnostico` (una vez por generación) y muestra hasta 3 sugerencias. Si la restricción es tuya, "Aplicar" la afloja y regenera; si es de otro, "Avisarle" abre WhatsApp; si es una materia en común, "Sacarla" o "Pasar a propia" (la saca de las comunes y la suma a tus propias con lo que ya habías filtrado).
+- **Home**: tarjeta "¿Cursás con amigos?" para logueados, descartable para siempre (localStorage `planify:cursas-con-amigos-descartada`).
 
 ## Plan de estudio interactivo
 

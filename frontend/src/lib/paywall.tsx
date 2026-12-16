@@ -7,6 +7,7 @@ export type PaywallReason =
   | "favoritos"
   | "planes-limit"
   | "reviews"
+  | "grupos"
   | "general";
 
 export const PaywallContext = createContext<

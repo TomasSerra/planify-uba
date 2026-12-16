@@ -98,9 +98,7 @@ function TimeSelect({
 }) {
   // Un valor fuera de la grilla (favorito viejo o ?q= armado a mano) tiene que
   // seguir viéndose: sin item que lo matchee, Radix deja el trigger vacío.
-  const items = options.includes(value)
-    ? options
-    : [value, ...options].sort();
+  const items = options.includes(value) ? options : [value, ...options].sort();
   return (
     <Select value={value} onValueChange={onChange}>
       <SelectTrigger aria-label={ariaLabel} className="h-9 w-full max-w-[8rem]">
@@ -245,6 +243,8 @@ interface Props {
   isPaid: boolean;
   isLoading?: boolean;
   onUpgrade?: () => void;
+  // Filtros de otro integrante del grupo: se ven igual pero no se tocan.
+  readOnly?: boolean;
 }
 
 export function RestriccionesPanel({
@@ -269,6 +269,7 @@ export function RestriccionesPanel({
   isPaid,
   isLoading,
   onUpgrade,
+  readOnly = false,
 }: Props) {
   const { sedesDisponibles } = useCareer();
   if (isLoading) {
@@ -383,7 +384,14 @@ export function RestriccionesPanel({
   return (
     <div className="flex h-full min-h-0 flex-col gap-4">
       <div className="min-h-0 flex-1 overflow-y-auto pr-1">
-        <div className="space-y-6">
+        <fieldset
+          disabled={readOnly}
+          className={
+            readOnly
+              ? "min-w-0 space-y-6 pointer-events-none"
+              : "min-w-0 space-y-6"
+          }
+        >
           {/* Días permitidos */}
           <section className="space-y-3">
             <div className="flex items-center gap-2">
@@ -411,7 +419,7 @@ export function RestriccionesPanel({
                 );
               })}
             </div>
-            {diasPermitidos.length === 0 && (
+            {diasPermitidos.length === 0 && !readOnly && (
               <p className="text-xs text-muted-foreground">
                 Si no marcás ninguno, no se podrán generar planes.
               </p>
@@ -472,15 +480,18 @@ export function RestriccionesPanel({
                   <Clock className="size-4 text-muted-foreground" />
                   <Label className="text-sm">Franjas horarias bloqueadas</Label>
                 </div>
-                <Button variant="outline" size="sm" onClick={addFranja}>
-                  <Plus className="size-3.5" />
-                  Agregar
-                </Button>
+                {!readOnly && (
+                  <Button variant="outline" size="sm" onClick={addFranja}>
+                    <Plus className="size-3.5" />
+                    Agregar
+                  </Button>
+                )}
               </div>
               {franjas.length === 0 ? (
                 <p className="rounded-lg bg-muted/50 px-4 py-3 text-sm text-muted-foreground">
-                  Podes bloquear franjas horarias en las que no queres cursar
-                  materias
+                  {readOnly
+                    ? "Sin franjas bloqueadas"
+                    : "Podes bloquear franjas horarias en las que no queres cursar materias"}
                 </p>
               ) : (
                 <div className="space-y-2">
@@ -526,14 +537,16 @@ export function RestriccionesPanel({
                           options={HORAS.filter((h) => h > f.hora_inicio)}
                           ariaLabel="Hora de fin de la franja"
                         />
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          onClick={() => removeFranja(i)}
-                          className="ml-auto text-muted-foreground hover:text-destructive"
-                        >
-                          <Trash2 className="size-4" />
-                        </Button>
+                        {!readOnly && (
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => removeFranja(i)}
+                            className="ml-auto text-muted-foreground hover:text-destructive"
+                          >
+                            <Trash2 className="size-4" />
+                          </Button>
+                        )}
                       </div>
                     </div>
                   ))}
@@ -554,7 +567,7 @@ export function RestriccionesPanel({
                       <MapPin className="size-4 text-muted-foreground" />
                       <Label className="text-sm">Sedes permitidas</Label>
                     </div>
-                    {sedesPermitidas.length > 0 && (
+                    {!readOnly && sedesPermitidas.length > 0 && (
                       <button
                         type="button"
                         onClick={() => onSedesChange([])}
@@ -599,7 +612,7 @@ export function RestriccionesPanel({
                   <Hourglass className="size-4 text-muted-foreground" />
                   <Label className="text-sm">Bache máximo entre clases</Label>
                 </div>
-                {maxBacheHoras !== null && (
+                {!readOnly && maxBacheHoras !== null && (
                   <button
                     type="button"
                     onClick={() => onMaxBacheHorasChange(null)}
@@ -639,18 +652,19 @@ export function RestriccionesPanel({
                   <CalendarRange className="size-4 text-muted-foreground" />
                   <Label className="text-sm">Días de cursada por semana</Label>
                 </div>
-                {(minDiasSemana !== null || maxDiasSemana !== null) && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onMinDiasSemanaChange(null);
-                      onMaxDiasSemanaChange(null);
-                    }}
-                    className="text-xs font-medium text-primary hover:underline"
-                  >
-                    Limpiar
-                  </button>
-                )}
+                {!readOnly &&
+                  (minDiasSemana !== null || maxDiasSemana !== null) && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onMinDiasSemanaChange(null);
+                        onMaxDiasSemanaChange(null);
+                      }}
+                      className="text-xs font-medium text-primary hover:underline"
+                    >
+                      Limpiar
+                    </button>
+                  )}
               </div>
               <p className="text-xs text-muted-foreground">
                 Cuántos días de la semana queres cursar.
@@ -698,18 +712,19 @@ export function RestriccionesPanel({
                   <Timer className="size-4 text-muted-foreground" />
                   <Label className="text-sm">Horas de cursada por día</Label>
                 </div>
-                {(minHorasDia !== null || maxHorasDia !== null) && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onMinHorasDiaChange(null);
-                      onMaxHorasDiaChange(null);
-                    }}
-                    className="text-xs font-medium text-primary hover:underline"
-                  >
-                    Limpiar
-                  </button>
-                )}
+                {!readOnly &&
+                  (minHorasDia !== null || maxHorasDia !== null) && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onMinHorasDiaChange(null);
+                        onMaxHorasDiaChange(null);
+                      }}
+                      className="text-xs font-medium text-primary hover:underline"
+                    >
+                      Limpiar
+                    </button>
+                  )}
               </div>
               <p className="text-xs text-muted-foreground">
                 Horas por día en la facultad, de tu primera a tu última clase
@@ -745,7 +760,7 @@ export function RestriccionesPanel({
               </div>
             </section>
           </LockedSection>
-        </div>
+        </fieldset>
       </div>
     </div>
   );

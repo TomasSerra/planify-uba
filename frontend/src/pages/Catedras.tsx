@@ -6,7 +6,6 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import { ChevronRight, MessageSquarePlus, Search } from "lucide-react";
-import { Header } from "@/components/Header";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -173,15 +172,14 @@ export function Catedras() {
   const showSkeleton = !carrera || (isLoading && !data);
 
   return (
-    <div className="min-h-screen bg-background">
+    <div className="flex-1">
       <Seo
         title="Recomendaciones de cátedras y profesores — Psicología UBA | Planify"
         description="Reseñas y puntuaciones de la comunidad sobre cátedras y profesores de la Facultad de Psicología (UBA). Buscá una cátedra antes de anotarte y elegí con recomendaciones reales de estudiantes."
         path="/recomendaciones"
       />
-      <Header />
 
-      <main className="container max-w-6xl space-y-6 px-4 pb-8 pt-8 sm:px-6">
+      <main className="container space-y-6 pb-8 pt-8">
         <div className="flex flex-col items-start gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div>
             <h1 className="text-xl font-semibold tracking-tight">

@@ -25,7 +25,7 @@ import {
 import { cn } from "@/lib/utils";
 import { useIsTouchDevice } from "@/lib/useIsTouchDevice";
 
-const DIAS_DISPLAY = [
+export const DIAS_DISPLAY = [
   { key: "lunes", short: "Lun" },
   { key: "martes", short: "Mar" },
   { key: "miercoles", short: "Mié" },
@@ -45,6 +45,8 @@ interface CursoConContexto extends CursoEnPlan {
   sinCupos: boolean;
   // Vacantes de la comisión de la opción (autoritativas para toda la opción).
   cuposRestantes: number | null;
+  // Sólo en planes de grupo.
+  grupo?: "comun" | "propia";
 }
 
 interface Props {
@@ -56,16 +58,21 @@ interface Props {
   showCupos?: boolean;
   // Franjas con las que se generó el plan, para pintarlas como bloqueadas.
   franjasBloqueadas?: FranjaExcluida[];
+  // Plan de grupo: las materias propias del integrante que se está mirando van
+  // punteadas; el resto, en común, con el ícono de grupo.
+  materiasPropias?: Set<number>;
 }
 
 export function PlanLeyenda({
   plan,
   showCatedra = true,
   size = "normal",
+  materiasPropias,
 }: {
   plan: Plan;
   showCatedra?: boolean;
   size?: "normal" | "compacto";
+  materiasPropias?: Set<number>;
 }) {
   const compacto = size === "compacto";
   return (
@@ -77,6 +84,8 @@ export function PlanLeyenda({
     >
       {plan.opciones.map((op, idx) => {
         const palette = PALETTE[idx % PALETTE.length];
+        const propia = materiasPropias?.has(op.materia_codigo);
+        const IconoGrupo = propia ? User : Users;
         return (
           <div
             key={op.materia_codigo}
@@ -85,14 +94,31 @@ export function PlanLeyenda({
               compacto ? "px-2 py-1 text-[11px]" : "px-3 py-1.5 text-xs",
             )}
           >
-            <div className="flex flex-col items-center justify-center h-full">
-              <span
-                className={cn(
-                  "shrink-0 rounded-full",
-                  compacto ? "size-2" : "size-3",
-                  palette.bg,
-                )}
-              />
+            {/* Alto de una línea: el puntito queda alineado con el nombre. */}
+            <div className="flex min-h-[1lh] shrink-0 items-center">
+              {materiasPropias ? (
+                <span
+                  className={cn(
+                    "flex items-center justify-center rounded-full",
+                    compacto ? "size-4" : "size-5",
+                    palette.bg,
+                  )}
+                  aria-label={propia ? "Solo vos" : "En común"}
+                >
+                  <IconoGrupo
+                    className={compacto ? "size-2.5" : "size-3"}
+                    strokeWidth={2.5}
+                  />
+                </span>
+              ) : (
+                <span
+                  className={cn(
+                    "rounded-full",
+                    compacto ? "size-2" : "size-3",
+                    palette.bg,
+                  )}
+                />
+              )}
             </div>
 
             <div className="flex flex-col">
@@ -119,7 +145,7 @@ export function PlanLeyenda({
 }
 
 // Paleta acorde al primario (variaciones de hue cercanas + neutros).
-const PALETTE = [
+export const PALETTE = [
   { bg: "bg-primary text-primary-foreground", dot: "bg-primary-foreground/80" },
   { bg: "bg-rose-500 text-white", dot: "bg-white/80" },
   { bg: "bg-amber-500 text-white", dot: "bg-white/80" },
@@ -362,6 +388,8 @@ function CursoBloque({ curso, compacto, top, height }: CursoBloqueProps) {
           ? "flex items-center px-1.5 py-0 text-[10px]"
           : "px-2 py-1.5 text-[11px]",
         curso.materia_color,
+        curso.grupo === "propia" &&
+          "border-2 border-dashed border-white/80 shadow-none",
       )}
       style={{ top, height }}
       onMouseEnter={isTouch ? undefined : onEnter}
@@ -375,6 +403,12 @@ function CursoBloque({ curso, compacto, top, height }: CursoBloqueProps) {
             compacto ? "size-3" : "size-3.5",
           )}
           strokeWidth={2.5}
+        />
+      )}
+      {curso.grupo === "comun" && !compacto && (
+        <Users
+          aria-label="En común"
+          className="absolute bottom-1 right-1 hidden size-3 opacity-80 wide:block"
         />
       )}
       {compacto ? (
@@ -438,6 +472,7 @@ export function CalendarioPlan({
   showLeyenda = true,
   showCupos = true,
   franjasBloqueadas,
+  materiasPropias,
 }: Props) {
   const horaMin = 7;
   const horaMax = 23;
@@ -468,11 +503,16 @@ export function CalendarioPlan({
           catedra_titular: op.catedra_titular,
           sinCupos,
           cuposRestantes,
+          grupo: materiasPropias
+            ? materiasPropias.has(op.materia_codigo)
+              ? "propia"
+              : "comun"
+            : undefined,
         });
       });
     });
     return cs;
-  }, [plan, showCupos]);
+  }, [plan, showCupos, materiasPropias]);
 
   const bloqueos = useMemo(
     () => bloqueosPorDia(franjasBloqueadas ?? [], horaMin, horaMax),
@@ -618,7 +658,7 @@ export function CalendarioPlan({
       {/* Leyenda */}
       {showLeyenda && (
         <div className="mt-4">
-          <PlanLeyenda plan={plan} />
+          <PlanLeyenda plan={plan} materiasPropias={materiasPropias} />
         </div>
       )}
     </div>

@@ -38,7 +38,9 @@ class FavoriteMeta(BaseModel):
 
     @field_validator("nombre")
     @classmethod
-    def _clean_nombre(cls, v: str) -> str:
+    def _clean_nombre(cls, v: str | None) -> str | None:
+        if v is None:
+            return None
         v = v.strip()
         if not v:
             raise ValueError("El nombre no puede estar vacío")
@@ -53,6 +55,7 @@ class FavoriteMeta(BaseModel):
 
 
 class FavoriteCreate(FavoriteMeta):
+    nombre: str | None = Field(max_length=NOMBRE_MAX)
     plan: Plan
     filters: FavoriteFilters | None = None
 
@@ -72,8 +75,7 @@ class Favorite(BaseModel):
     id: int
     plan: Plan
     filters: FavoriteFilters | None = None
-    # Nullables: los favoritos guardados antes del modal de nombre no tienen
-    # ninguno de los dos. El FE los muestra como "Sin nombre".
+    # El FE muestra "Sin nombre" cuando se omitió al guardar.
     nombre: str | None = None
     descripcion: str | None = None
     created_at: datetime

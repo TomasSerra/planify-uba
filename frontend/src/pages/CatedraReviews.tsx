@@ -20,7 +20,6 @@ import {
   Trash2,
   User,
 } from "lucide-react";
-import { Header } from "@/components/Header";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import {
@@ -390,10 +389,9 @@ export function CatedraReviews() {
   const notFound = error instanceof ApiError && error.status === 404;
 
   return (
-    <div className="min-h-screen bg-background">
-      <Header />
+    <div className="flex-1">
 
-      <main className="container max-w-6xl space-y-5 px-4 pb-8 pt-6 sm:px-6">
+      <main className="container space-y-5 pb-8 pt-6">
         <Link
           to={recommendationsPath}
           className="inline-flex items-center gap-1 text-sm text-muted-foreground transition-colors hover:text-foreground"

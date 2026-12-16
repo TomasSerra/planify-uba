@@ -9,12 +9,14 @@ backend/
   api/
     main.py       endpoints + lifespan + CORS (incluye /carreras y /materias filtradas por carrera)
     auth.py       dependency current_user / optional_user (firebase-admin)
-    me.py         GET /me (perfil + subscription) + PATCH /me/profile (elegir carrera)
+    me.py         GET /me (perfil + subscription + @usuario + contadores) + PATCH /me/profile + /usuarios/disponible
+    amigos.py     búsqueda de usuarios, solicitudes, amistades e invitaciones por link
+    grupos.py     grupos: integrantes, materias en común, estado por integrante, generación, votos, diagnóstico
     subs.py       helper has_active_subscription + _record_payment
     pagos.py      /pagos/checkout + webhook de Mercado Pago
     favoritos.py  CRUD de favoritos (sólo crear es Pro)
     plan_estudio.py  progreso del plan de estudio por usuario y carrera
-    planes.py     algoritmo de armado (producto cartesiano + filtros + overlap check)
+    planes.py     algoritmo de armado (producto cartesiano + filtros + overlap check), en grupo y diagnóstico
     models.py     pydantic models compartidos
     db.py         psycopg connection pool
   scraper/
@@ -44,7 +46,7 @@ backend/
 - `make install-test-deps` crea un venv en `backend/.venv` e instala pytest + deps (una vez).
 - `make test` corre la suite en `backend/tests/`. Tests puros: sin Docker, sin DB real, sin red. Tarda <1s.
 - `make install-hooks` cablea el hook pre-commit que corre los tests antes de cada commit. Bloquea el commit si alguno falla y lista cuáles fueron.
-- Cobertura actual: algoritmo de planes (todos los filtros + combinaciones), paywall Pro (`/planes` y `_request_uses_filters`), auth (Firebase mockeado), firma HMAC del webhook de MP, suscripciones (`has_active_subscription`, `_record_payment`, renovaciones, idempotencia), favoritos (gating Pro y aislamiento entre usuarios), guardas del sweep del scraper (`evaluar_sweep`).
+- Cobertura actual: amigos y @usuario (`test_amigos.py`, `test_usernames.py`), grupos (`test_grupos.py`, `test_planes_grupo.py`, `test_grupo_votos.py`, `test_grupo_diagnostico.py`), algoritmo de planes (todos los filtros + combinaciones), paywall Pro (`/planes` y `_request_uses_filters`), auth (Firebase mockeado), firma HMAC del webhook de MP, suscripciones (`has_active_subscription`, `_record_payment`, renovaciones, idempotencia), favoritos (gating Pro y aislamiento entre usuarios), guardas del sweep del scraper (`evaluar_sweep`).
 - `FakeConn` no ejecuta SQL, así que los filtros que viven en el `WHERE` (como el de vigencia) sólo se pueden testear afirmando que el predicado sigue en el query. El filtrado real se verifica contra la DB local.
 - DB mockeada con `FakeConn` en `backend/tests/conftest.py` (helpers `make_comision_row`, `make_obliga_row`, `setup_planes_db`). Firebase mockeado parcheando `_apps` antes del import + `monkeypatch` de `fb_auth.verify_id_token`.
 
@@ -84,15 +86,32 @@ API en **Vercel** (Free) como FastAPI serverless ([docs](https://vercel.com/docs
 | GET | `/catedras/{id}` | — | Cátedra + todos sus cursos con `obliga_a` resuelto. |
 | GET | `/cursos?...&incluir_obliga=` | — | Búsqueda flexible. |
 | POST | `/planes` | `optional_user` | Si el usuario es Pro, aplica filtros completos y cap 100. Si no, anula filtros y capea a 15. |
-| GET | `/me` | `current_user` | Perfil (carrera) + estado de suscripción en un solo payload. |
-| PATCH | `/me/profile` | `current_user` | Setea la carrera elegida del usuario. |
+| GET | `/me` | `current_user` | Perfil (carrera, @usuario, link de invitación) + suscripción + `solicitudes_pendientes` y `grupos_con_novedades` (badges). Genera lazy el `username` y el `invite_code` si faltan. |
+| PATCH | `/me/profile` | `current_user` | Carrera, nombre, `username` (409 si está tomado; prende `username_confirmado`) y `photo_url` (sólo `*.googleusercontent.com`: la ve cualquiera que te busque). |
+| GET | `/usuarios/disponible?u=` | `current_user` | `{disponible, motivo, sugerencias}`. |
+| GET | `/amigos` | `current_user` | `{amigos, recibidas, enviadas}`. |
+| GET | `/usuarios/buscar?q=` | `current_user` | Prefijo de @usuario o substring de nombre; mín. 2 caracteres, máx. 20 resultados, con `relacion`. Sólo devuelve a quien confirmó su @usuario (`username_confirmado`), o sea a quien ya entró a Amigos. |
+| POST / DELETE | `/amigos/solicitudes[/{uid}]`, `/amigos/solicitudes/{uid}/aceptar`, `/amigos/{uid}` | `current_user` | Enviar (30 por día; si ya había una inversa, amistad directa — con lock por par, así dos solicitudes cruzadas simultáneas también terminan en amistad), aceptar, rechazar/cancelar, eliminar amigo. |
+| GET / POST | `/invitaciones/{code}`, `/invitaciones/{code}/aceptar` | — / `current_user` | Preview público de quién invita; aceptar = amigos al instante (idempotente). |
+| GET / POST | `/grupos` | `current_user` | Listar los míos; crear es **Pro** (sólo con amigos, máx. 6). |
+| GET / PATCH / DELETE | `/grupos/{gid}` | `current_user` | Detalle (marca `last_seen_at`) / renombrar (admin) / eliminar para todos (admin, 403 `solo_admin`; no pide Pro, como salir). |
+| POST / DELETE | `/grupos/{gid}/miembros[/{uid}]` | `current_user` | Sumar (quien llama es Pro, sólo amigos suyos) / salir o sacar (admin). |
+| GET / POST | `/grupos/invitacion/{code}`, `/grupos/invitacion/{code}/unirse` | — / `current_user` | Link del grupo: preview público (nombre, integrantes, `lleno`, `solo_lectura`) / unirse sin ser amigo de nadie (idempotente; 409 `max_integrantes`, 403 `solo_lectura`). Declarados antes de `/grupos/{gid}` para que `invitacion` no se lea como UUID. |
+| POST / DELETE | `/grupos/{gid}/materias[/{codigo}]` | `current_user` | Materias en común. |
+| PUT | `/grupos/{gid}/mi-estado` | `current_user` | Filtros, preferencias y materias propias de quien llama. 403 `filtros_pro` a un free. |
+| POST | `/grupos/{gid}/planes` | `current_user` | Genera (`GenerarGrupoResponse`: los planes + el `grupo` actual, y marca `last_seen_at`). |
+| POST | `/grupos/{gid}/diagnostico` | `current_user` | Qué aflojar cuando hay 0 planes. |
+| POST / DELETE | `/grupos/{gid}/votos[/{plan_key}]` | `current_user` | Guardar un plan / votarlo (`valor`: 1 "Me sirve", -1 "No me sirve") sobre la parte en común / quitar el voto. |
+| PATCH | `/grupos/{gid}/planes/{plan_key}` | `current_user` | Renombrar un plan guardado (cualquier integrante; máx. 80, vacío vuelve a "Plan de Ana"). |
+| DELETE | `/grupos/{gid}/planes/{plan_key}` | `current_user` | Borrar un plan guardado (quien lo guardó o el admin). |
+| POST | `/grupos/{gid}/planes/{plan_key}/semanas` | `current_user` | La semana de cada integrante en un plan guardado, con sus propias y filtros actuales (`completar_plan_grupo`). Lectura: se puede también en solo lectura. |
 | POST | `/pagos/checkout` | `current_user` | Crea preferencia de MP, devuelve `init_point`. |
 | GET | `/pagos/{external_reference}/status` | — | Polling público de status (idempotente). |
 | POST | `/pagos/webhook` | — | Webhook de MP (valida firma `MP_WEBHOOK_SECRET`). |
 | GET | `/me/plan-estudio/{carrera}` | `current_user` | Progreso del plan de estudio: `[{materia_id, estado, nota, nombre}]`. Gratis. |
 | PUT | `/me/plan-estudio/{carrera}/{materia_id}` | `current_user` | Upsert de la fila completa. `estado=pendiente` borra la fila; `nota` (2–10, hasta 2 decimales; `NUMERIC(4,2)`) sólo con `aprobada`, así que bajar el estado la limpia. `materia_id` sólo se valida por formato (slug): el plan vive en JSONs del FE y editarlo no requiere deploy del API. Tope de 200 filas por (usuario, carrera). |
 | DELETE | `/me/plan-estudio/{carrera}` | `current_user` | Reinicia el progreso de esa carrera. |
-| GET/POST/PATCH/DELETE | `/favoritos` | `current_user` | CRUD. **Sólo el POST es Pro**: ver, editar (nombre/descripción) y borrar los propios no lo requiere, para que un ex-Pro pueda seguir administrando lo que guardó. `nombre` es obligatorio al crear (máx. 80), `descripcion` opcional (máx. 300); ambas columnas son nullables porque los favoritos previos a esta feature no las tienen. |
+| GET/POST/PATCH/DELETE | `/favoritos` | `current_user` | CRUD. **Sólo el POST es Pro**: ver, editar (nombre/descripción) y borrar los propios no lo requiere, para que un ex-Pro pueda seguir administrando lo que guardó. Al crear, `nombre` (máx. 80) tiene que venir en el body pero puede ser `null` ("Omitir" en el FE); al editar es obligatorio. `descripcion` es opcional (máx. 300). |
 
 CORS: `localhost:5173` y `localhost:3000` + `APP_URL`. Sumar nuevos orígenes en `_allowed_origins` ([api/main.py](api/main.py)). **El `add_middleware(CORSMiddleware, ...)` va después de `log_unhandled` a propósito** (Starlette apila el último agregado como el más externo): si CORS queda adentro, los 500 salen sin `Access-Control-Allow-Origin`, el navegador los bloquea y el front ve un `TypeError` de red en vez del error. Cubierto por `tests/test_error_logging.py`.
 
@@ -246,6 +265,49 @@ Dos consecuencias de diseño:
 
 El FE decide si muestra los toggles con `obliga_teorico` / `obliga_seminario` de `/materias/{cod}/opciones`: donde no hay obligación el switch no cambiaría nada.
 
+## Amigos y grupos
+
+Todo en `amigos.py` y `grupos.py`; la parte algorítmica en `planes.py`. Fuera de un grupo, un amigo sólo ve nombre, @usuario, carrera y foto (`UsuarioPublico`); dentro del grupo se ven los filtros y materias propias de todos, a propósito.
+
+**Usuarios.** El `username` se genera la primera vez que se pide `/me` (nombre sin tildes, `nombre.apellido` recortado a 20, sufijo numérico ante colisión) y el FE pide confirmarlo la primera vez que entrás a Amigos. Regex `^[a-z0-9](?:[a-z0-9._]{1,18})[a-z0-9]$`, sin `..`, con lista de reservados; siempre en minúsculas. El `invite_code` es base62 de 8 caracteres.
+
+**Reglas de Pro en grupos.**
+
+| Qué | Regla |
+| --- | --- |
+| Crear un grupo / sumar gente | Pro, y sólo amigos de quien suma. Máx. 6 integrantes. La carrera del grupo es la del creador. |
+| Link del grupo (`/g/:code`) | `GrupoDetalle.invite_code` sólo llega a integrantes Pro (se genera lazy, 10 caracteres base62). Quien abre el link entra **sin ser amigo de nadie**: compartirlo es el consentimiento. Mismo tope de 6, y con el grupo en solo lectura no entra nadie. |
+| Ser sumado | Gratis. Un free no puede **guardar** filtros Pro (403 `filtros_pro`, misma regla que `_request_uses_filters`, con anuales). Si los tiene de cuando era Pro, `_sin_filtros_pro` se los ignora al generar. |
+| Nadie con Pro activo | Solo lectura: todo lo que escribe, genera o vota da 403 `solo_lectura`. Salir siempre se puede. |
+| Planes | Tope de 100 para todos. |
+
+Quien no es integrante recibe **404** (no 403) en cualquier endpoint del grupo: no se le confirma que existe. Salir borra tu estado y tus votos (las materias en común quedan); si sale el admin pasa al primer integrante con Pro o, si no hay, al más antiguo; el último en salir borra el grupo. El admin también puede eliminarlo para todos (`DELETE /grupos/{gid}`; todo lo demás cae por CASCADE).
+
+**Novedades** (`NOVEDADES_SQL`): hay novedad si nunca abriste el grupo, o si otro cambió su estado, sumó una materia o votó después de tu `last_seen_at`. `GET /grupos/{gid}` y `POST /grupos/{gid}/planes` actualizan ese campo. Lo usan la lista de grupos y el badge de `/me`. No hay push, mail ni polling (para que Neon pueda dormirse): el FE pide el grupo al entrar y al volver el foco, y generar devuelve el grupo en la misma respuesta (`GenerarGrupoResponse`).
+
+`_cargar` lee el grupo entero en **una** query (subselects con `json_agg`; los timestamps vuelven como texto y se re-parsean). En las escrituras el `FOR NO KEY UPDATE` va en una sentencia aparte **antes**: en READ COMMITTED una sola sentencia con lock + subqueries vería integrantes, materias y votos de antes de esperar el lock. `_materias_anuales` cachea la lista completa por instancia (`ANUALES_TTL_S`, 10 min).
+
+**Algoritmo** (`armar_planes_grupo`). Búsqueda en dos niveles:
+
+1. Por materia en común, la **intersección** (por `_opcion_key`) de lo que le deja `_filtrar_opciones` a cada integrante con sus preferencias y restricciones. Si alguien pide cupos, tiene que haber `vacantes >= N` (N = integrantes), salvo `oferta_congelada`.
+2. Las propias de cada integrante, con sus filtros.
+3. `_enumerar_combos` sobre las comunes (con el máximo de días y de horas del más estricto) y, por cada combo, completar las propias de cada uno con las comunes como `fijos`. A quien generó se le juntan hasta 5 completaciones (el FE las recorre con "Tus materias propias: opción X de N"); a los demás, 1. Si alguien no encaja, el combo se descarta.
+
+Límites para serverless: reloj de `PRESUPUESTO_GRUPO_S` (4 s), tope de combos por completación y de combos comunes; al agotarse devuelve lo encontrado con `truncado`. `sin_opciones` dice qué materia quedó sin opciones y por culpa de quién (`uid` null = problema del grupo: sin oferta, intersección vacía o cupos).
+
+`_DatosGrupo` es el cache de lo que se lee de la DB (opciones por materia y combinación de flags libres, anuales, congeladas). Una generación usa uno nuevo; el diagnóstico comparte uno entre todos sus intentos.
+
+**Diagnóstico** (`diagnosticar_grupo`). El FE lo pide sólo con 0 planes. Sobre el estado **efectivo** (sin los filtros Pro ignorados de los free), re-corre la búsqueda aflojando de a una restricción: cada filtro activo de cada integrante, cada preferencia sobre una materia en común, cada materia propia y cada materia en común. Cada intento tiene `DIAGNOSTICO_POR_INTENTO_S` y tope de `DIAGNOSTICO_TOPE` planes (el FE muestra "50+"), y el total `DIAGNOSTICO_PRESUPUESTO_S`; lo de quien pidió se prueba primero, así si no alcanza el tiempo queda lo que puede cambiar él (`completo: false`). Devuelve las 3 que más planes destraban; a igual cantidad, primero las de quien pidió y después la menos drástica (preferencia < filtro < propia < común). No sugiere sacar la última materia (daría un "plan" vacío).
+
+**Planes guardados y votos.** `plan_key` = ids de los cursos de la parte en común, ordenados (`_plan_key_grupo`): identifica el plan aunque se regenere. Se guarda y se vota la parte en común; las propias las elige cada uno.
+
+- **Guardar = tu "Me sirve"**: el primer voto sobre un plan lo guarda (`created_by` = quién, que el FE muestra como "Plan de Ana") y tiene que ser like (400 `guardar_con_dislike`). Después cada uno vota `valor` 1 ("Me sirve") o -1 ("No me sirve"); votar de nuevo hace upsert y sólo pisa la hora si cambió el valor.
+- La foto (`plan_data`) viene del cliente, así que `_reconstruir_plan` exige una opción por cada materia en común con oferta (409 `plan_desactualizado` si no coinciden) y que cada curso exista y sea de esa materia y esa cátedra (400 `plan_invalido`). Votar un plan ya guardado no re-valida.
+- Elegido = un plan con like de **todos los integrantes actuales**; si hay varios, el primero en juntarlos. **El dislike sólo informa** (impide el elegido porque esa persona no dio like). Sumar a alguien lo "deselige" hasta que vote. Es una foto: sigue elegido aunque después cambien las materias en común (`al_dia: false`).
+- **Nombre**: opcional (`plan_group_planes.nombre`, máx. `PLAN_NOMBRE_MAX` = 80). Lo cambia **cualquier integrante**, a diferencia de borrar; vacío vuelve al título automático ("Plan de Ana").
+- Un plan **queda guardado aunque se quede sin likes** (sacar el voto, votar "No me sirve" o salir del grupo no lo borran; `_cargar` hace `LEFT JOIN` a los votos). Lo borra a mano quien lo guardó o el admin (`DELETE /grupos/{gid}/planes/{plan_key}`, 403 `solo_autor_o_admin`; los votos se van con el CASCADE). Tope de `MAX_PLANES_VOTADOS` (30) por grupo.
+- **Semanas de un plan guardado** (`completar_plan_grupo`): las comunes de la foto quedan fijas —aunque hoy algún filtro las dejaría afuera— y se encajan las propias de cada uno con su estado **actual** (5 completaciones para quien pide, 1 para el resto). A diferencia de la generación, que alguien no encaje no descarta nada: queda `por_miembro[uid] = []` (y en `sin_opciones` si sus filtros dejan una propia sin opciones aun sin el plan). Comparte con `armar_planes_grupo` los helpers `_estados_efectivos`, `_listas_propias` y `_completar_propias`.
+
 ## Reglas de modificación
 
 - Tipos de respuesta usan Pydantic v2. Si agregás campos, actualizar también `frontend/src/lib/types.ts`.
@@ -264,4 +326,4 @@ El FE decide si muestra los toggles con `obliga_teorico` / `obliga_seminario` de
 
 - **Nuevo endpoint**: agregar handler en `api/main.py` o crear router en archivo aparte y `app.include_router(...)`.
 - **Nuevo filtro en `/planes`**: extender `PlanRequest`, aplicarlo en `armar_planes` antes del producto.
-- **Schema change**: editar `schema.sql`. Para datos locales hay que `make reset` (no hay migraciones — la app es lo bastante chica para no necesitar Alembic todavía).
+- **Schema change**: editar `schema.sql`. Para datos locales hay que `make reset` (no hay migraciones — la app es lo bastante chica para no necesitar Alembic todavía). **En producción, `schema.sql` se corre en Neon antes de deployar el API**: `psql "$DATABASE_URL" -v ON_ERROR_STOP=1 --single-transaction -f backend/schema.sql` (es idempotente; usar el endpoint directo, sin `-pooler`). Al revés, las queries nuevas dan 500 hasta que existan las columnas, y si `/me` es una de ellas se cae toda la app para los logueados.

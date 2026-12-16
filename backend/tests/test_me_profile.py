@@ -14,6 +14,35 @@ from api.me import me, update_me_profile
 from api.models import UpdateProfileRequest
 
 
+def _perfil(**overrides) -> dict:
+    """Fila de user_profile como la devuelve el SELECT de /me, ya completa
+    (con username e invite_code, así no dispara la generación lazy)."""
+    row = {
+        "carrera": None,
+        "nombre": None,
+        "username": "juan.perez",
+        "username_confirmado": False,
+        "invite_code": "Ab3dE6gH",
+        "photo_url": None,
+        "solicitudes_pendientes": 0,
+        "grupos_con_novedades": 0,
+    }
+    row.update(overrides)
+    return row
+
+
+def _upsert_row(**overrides) -> dict:
+    row = {
+        "carrera": None,
+        "nombre": None,
+        "username": None,
+        "username_confirmado": False,
+        "photo_url": None,
+    }
+    row.update(overrides)
+    return row
+
+
 # ------------------------------- GET /me --------------------------------------
 
 class TestMe:
@@ -21,8 +50,8 @@ class TestMe:
         monkeypatch.setattr("api.me.pool", fake_pool)
         monkeypatch.setattr("api.me.get_active_until", lambda conn, uid: None)
         fake_conn.on(
-            "SELECT carrera, nombre FROM user_profile",
-            rows=[{"carrera": "licenciatura-psicologia", "nombre": "Juan Pérez"}],
+            "FROM user_profile p WHERE uid",
+            rows=[_perfil(carrera="licenciatura-psicologia", nombre="Juan Pérez")],
         )
         resp = me(user=AuthUser(id="uid"))
         assert resp.carrera == "licenciatura-psicologia"
@@ -32,10 +61,12 @@ class TestMe:
     def test_sin_fila_todo_none(self, monkeypatch, fake_pool, fake_conn):
         monkeypatch.setattr("api.me.pool", fake_pool)
         monkeypatch.setattr("api.me.get_active_until", lambda conn, uid: None)
-        fake_conn.on("SELECT carrera, nombre FROM user_profile", rows=[])
+        fake_conn.on("FROM user_profile p WHERE uid", rows=[])
         resp = me(user=AuthUser(id="uid"))
         assert resp.carrera is None
         assert resp.nombre is None
+        assert resp.username is None
+        assert resp.solicitudes_pendientes == 0
 
 
 # --------------------------- PATCH /me/profile --------------------------------
@@ -46,23 +77,23 @@ class TestUpdateProfile:
         monkeypatch.setattr("api.me.pool", fake_pool)
         fake_conn.on(
             "INSERT INTO user_profile",
-            rows=[{"carrera": None, "nombre": "Ana"}],
+            rows=[_upsert_row(nombre="Ana")],
         )
         resp = update_me_profile(UpdateProfileRequest(nombre="Ana"), user=AuthUser(id="uid"))
         assert resp.nombre == "Ana"
         assert resp.carrera is None
         # Solo se ejecutó el upsert (no un SELECT a carreras).
         assert all("carreras" not in sql for sql, _ in fake_conn.executed)
-        # El nombre viajó como 3er param; carrera como None.
+        # El nombre viajó como 3er param; carrera, username y photo_url como None.
         insert = next(p for sql, p in fake_conn.executed if "INSERT INTO user_profile" in sql)
-        assert insert == ("uid", None, "Ana")
+        assert insert == ("uid", None, "Ana", None, False, None)
 
     def test_solo_carrera(self, monkeypatch, fake_pool, fake_conn):
         monkeypatch.setattr("api.me.pool", fake_pool)
         fake_conn.on("SELECT 1 FROM carreras", rows=[{"?column?": 1}])
         fake_conn.on(
             "INSERT INTO user_profile",
-            rows=[{"carrera": "profesorado-psicologia", "nombre": None}],
+            rows=[_upsert_row(carrera="profesorado-psicologia")],
         )
         resp = update_me_profile(
             UpdateProfileRequest(carrera="profesorado-psicologia"), user=AuthUser(id="uid")
@@ -82,7 +113,7 @@ class TestUpdateProfile:
         fake_conn.on("SELECT 1 FROM carreras", rows=[{"?column?": 1}])
         fake_conn.on(
             "INSERT INTO user_profile",
-            rows=[{"carrera": "licenciatura-musicoterapia", "nombre": "Lu"}],
+            rows=[_upsert_row(carrera="licenciatura-musicoterapia", nombre="Lu")],
         )
         resp = update_me_profile(
             UpdateProfileRequest(carrera="licenciatura-musicoterapia", nombre="Lu"),

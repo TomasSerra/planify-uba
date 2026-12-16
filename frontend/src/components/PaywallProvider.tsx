@@ -128,6 +128,11 @@ const PAYWALL_COPY: Record<
     title: "Leé todas las reseñas con Pro",
     description: `Con gratis ves las primeras ${FREE_MAX_REVIEWS} reseñas de cada cátedra.`,
   },
+  grupos: {
+    title: "Armá planes con tus amigos con Pro",
+    description:
+      "Crear grupos y sumar amigos es Pro. A tus amigos los podés sumar aunque no sean Pro.",
+  },
   general: {
     title: "Armá tu cuatri sin límites",
     description: "Pasate a Pro por menos de lo que sale un café.",

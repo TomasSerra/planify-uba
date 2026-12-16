@@ -164,9 +164,7 @@ CREATE TABLE IF NOT EXISTS favorite_plans (
     -- materia) que el usuario tenía al guardar. Se muestran en la card de la
     -- página de favoritos.
     filters_data    JSONB,
-    -- Nullables aunque el nombre sea obligatorio al guardar: los favoritos
-    -- creados antes de que existiera el modal de guardado no tienen ninguno de
-    -- los dos, y el FE los muestra como "Sin nombre" (editable).
+    -- El nombre y la descripción se pueden omitir al guardar.
     nombre          TEXT,
     descripcion     TEXT,
     created_at      TIMESTAMPTZ NOT NULL DEFAULT NOW()
@@ -199,6 +197,114 @@ CREATE TABLE IF NOT EXISTS user_profile (
 -- Para DBs preexistentes (Neon) creadas antes de tener nombre / con carrera NOT NULL.
 ALTER TABLE user_profile ADD COLUMN IF NOT EXISTS nombre TEXT;
 ALTER TABLE user_profile ALTER COLUMN carrera DROP NOT NULL;
+
+-- Amigos (PLA-50). `username` se guarda siempre en minúsculas y lo genera /me
+-- la primera vez desde el nombre; `username_confirmado` se prende cuando el
+-- usuario lo elige o lo confirma (dispara el modal la primera vez en Amigos).
+-- `invite_code` es el secreto del link /i/:code: restablecerlo invalida el viejo.
+ALTER TABLE user_profile ADD COLUMN IF NOT EXISTS username TEXT;
+ALTER TABLE user_profile ADD COLUMN IF NOT EXISTS username_confirmado BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE user_profile ADD COLUMN IF NOT EXISTS username_changes TIMESTAMPTZ[] NOT NULL DEFAULT '{}';
+ALTER TABLE user_profile ADD COLUMN IF NOT EXISTS invite_code TEXT;
+ALTER TABLE user_profile ADD COLUMN IF NOT EXISTS photo_url TEXT;
+CREATE UNIQUE INDEX IF NOT EXISTS user_profile_username_key ON user_profile (username);
+CREATE UNIQUE INDEX IF NOT EXISTS user_profile_invite_code_key ON user_profile (invite_code);
+
+-- Solicitudes de amistad pendientes. Aceptar, rechazar o cancelar borra la fila.
+CREATE TABLE IF NOT EXISTS friend_requests (
+    from_uid    TEXT NOT NULL,
+    to_uid      TEXT NOT NULL,
+    created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    PRIMARY KEY (from_uid, to_uid),
+    CHECK (from_uid <> to_uid)
+);
+CREATE INDEX IF NOT EXISTS friend_requests_to_uid_idx ON friend_requests (to_uid);
+
+-- Una fila por par, con el par ordenado. El orden lo calcula siempre Postgres
+-- (LEAST/GREATEST en el INSERT): ordenar en Python usaría otra collation que la
+-- del CHECK y los uids de Firebase mezclan mayúsculas y minúsculas.
+CREATE TABLE IF NOT EXISTS friendships (
+    uid_a       TEXT NOT NULL,
+    uid_b       TEXT NOT NULL,
+    created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    PRIMARY KEY (uid_a, uid_b),
+    CHECK (uid_a < uid_b)
+);
+CREATE INDEX IF NOT EXISTS friendships_uid_b_idx ON friendships (uid_b);
+
+-- Grupos para armar planes juntos (PLA-50). `created_by` es el admin: al salir
+-- se transfiere a otro integrante, y el grupo se borra cuando no queda nadie.
+-- La carrera es la del creador y define qué materias se pueden sumar.
+CREATE TABLE IF NOT EXISTS plan_groups (
+    id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    nombre      TEXT,
+    carrera     TEXT NOT NULL REFERENCES carreras(slug),
+    created_by  TEXT NOT NULL,
+    created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at  TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- `estado` = filtros, preferencias por materia en común y materias propias de
+-- cada integrante (modelo `EstadoMiembro`, validado en el API). `last_seen_at`
+-- NULL = nunca abrió el grupo; cualquier cambio de otro posterior a esa fecha
+-- cuenta como novedad.
+CREATE TABLE IF NOT EXISTS plan_group_members (
+    group_id           UUID NOT NULL REFERENCES plan_groups(id) ON DELETE CASCADE,
+    uid                TEXT NOT NULL,
+    joined_at          TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    estado             JSONB NOT NULL DEFAULT '{}'::jsonb,
+    estado_updated_at  TIMESTAMPTZ,
+    last_seen_at       TIMESTAMPTZ,
+    PRIMARY KEY (group_id, uid)
+);
+CREATE INDEX IF NOT EXISTS plan_group_members_uid_idx ON plan_group_members (uid);
+
+-- Secreto del link /g/:code: quien lo abre entra al grupo sin ser amigo de
+-- nadie. Se genera lazy la primera vez que un integrante Pro abre el grupo.
+ALTER TABLE plan_groups ADD COLUMN IF NOT EXISTS invite_code TEXT;
+CREATE UNIQUE INDEX IF NOT EXISTS plan_groups_invite_code_key ON plan_groups (invite_code);
+
+-- Materias en común, una fila por materia: agregar y sacar son atómicos y dos
+-- integrantes editando a la vez no se pisan.
+CREATE TABLE IF NOT EXISTS plan_group_materias (
+    group_id        UUID NOT NULL REFERENCES plan_groups(id) ON DELETE CASCADE,
+    materia_codigo  INTEGER NOT NULL REFERENCES materias(codigo),
+    added_by        TEXT NOT NULL,
+    added_at        TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    PRIMARY KEY (group_id, materia_codigo)
+);
+
+-- Planes votados ("Me sirve"). `plan_key` = ids de los cursos de la parte en
+-- común, ordenados: identifica el plan aunque se regenere. `plan_data` es la
+-- foto de esa parte común al votar, así el plan elegido se sigue viendo aunque
+-- cambien la oferta o las materias del grupo. Queda aunque se quede sin votos:
+-- lo borra a mano quien lo guardó o el admin.
+CREATE TABLE IF NOT EXISTS plan_group_planes (
+    group_id    UUID NOT NULL REFERENCES plan_groups(id) ON DELETE CASCADE,
+    plan_key    TEXT NOT NULL,
+    plan_data   JSONB NOT NULL,
+    -- Quién lo guardó en el grupo ("Plan de Ana"). NULL en los previos a guardarlo.
+    created_by  TEXT,
+    -- Nombre que le puso cualquier integrante. NULL = se muestra "Plan de Ana".
+    nombre      TEXT,
+    created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    PRIMARY KEY (group_id, plan_key)
+);
+ALTER TABLE plan_group_planes ADD COLUMN IF NOT EXISTS nombre TEXT;
+
+-- valor: 1 = "Me sirve", -1 = "No me sirve". Elegido = un plan con like de
+-- todos los integrantes actuales; el dislike sólo informa. Salir del grupo
+-- borra los votos de esa persona.
+CREATE TABLE IF NOT EXISTS plan_group_votos (
+    group_id    UUID NOT NULL,
+    plan_key    TEXT NOT NULL,
+    uid         TEXT NOT NULL,
+    valor       SMALLINT NOT NULL DEFAULT 1 CHECK (valor IN (1, -1)),
+    created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    PRIMARY KEY (group_id, plan_key, uid),
+    FOREIGN KEY (group_id, plan_key)
+        REFERENCES plan_group_planes(group_id, plan_key) ON DELETE CASCADE
+);
 
 -- Reseñas de cátedras dejadas por la comunidad. Se atan a catedra_id (PK entero
 -- estable que viene de la fuente; el scraper hace upsert y nunca borra cátedras,
@@ -253,3 +359,9 @@ ALTER TABLE plan_estudio_progreso ALTER COLUMN nota TYPE NUMERIC(4, 2);
 ALTER TABLE plan_estudio_progreso DROP CONSTRAINT IF EXISTS plan_estudio_progreso_nota_check;
 ALTER TABLE plan_estudio_progreso ADD CONSTRAINT plan_estudio_progreso_nota_check
     CHECK (nota BETWEEN 2 AND 10);
+
+-- Bases locales con grupos creados antes de los likes/dislikes. Los votos
+-- previos quedan como like.
+ALTER TABLE plan_group_planes ADD COLUMN IF NOT EXISTS created_by TEXT;
+ALTER TABLE plan_group_votos ADD COLUMN IF NOT EXISTS valor SMALLINT NOT NULL DEFAULT 1
+    CHECK (valor IN (1, -1));

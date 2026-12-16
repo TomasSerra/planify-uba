@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import {
   ChevronDown,
   ChevronUp,
@@ -42,9 +42,17 @@ interface Props {
   seleccion: MateriaSeleccionada;
   onChange: (s: MateriaSeleccionada) => void;
   onRemove: () => void;
+  pie?: ReactNode;
 }
 
-export function MateriaCard({ nombre, anual, seleccion, onChange, onRemove }: Props) {
+export function MateriaCard({
+  nombre,
+  anual,
+  seleccion,
+  onChange,
+  onRemove,
+  pie,
+}: Props) {
   const { isPaid, isLoading: subLoading } = useSubscription();
   const openPaywall = usePaywall();
   const [opciones, setOpciones] = useState<MateriaOpciones | null>(null);
@@ -280,7 +288,7 @@ export function MateriaCard({ nombre, anual, seleccion, onChange, onRemove }: Pr
   return (
     <div className="rounded-xl border border-border bg-white p-4">
       <div className="flex items-start justify-between gap-3">
-        <h3 className="text-sm font-semibold leading-tight">{nombre}</h3>
+        <h3 className="min-w-0 text-sm font-semibold leading-tight">{nombre}</h3>
         <button
           type="button"
           onClick={onRemove}
@@ -461,6 +469,7 @@ export function MateriaCard({ nombre, anual, seleccion, onChange, onRemove }: Pr
         )}
         </div>
       )}
+      {pie && <div className="mt-3 border-t pt-3">{pie}</div>}
     </div>
   );
 }

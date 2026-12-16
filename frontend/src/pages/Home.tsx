@@ -1,4 +1,11 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  type CSSProperties,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import {
   Sparkles,
@@ -28,15 +35,16 @@ import {
 } from "@/components/ui/dialog";
 import { CarreraSelector } from "@/components/CarreraSelector";
 import { FavoritoFormDialog } from "@/components/FavoritoFormDialog";
+import { PlanSaveButton } from "@/components/PlanSaveButton";
 import { MateriaSelector } from "@/components/MateriaSelector";
 import { ErrorState } from "@/components/ErrorState";
 import { RestriccionesPanel } from "@/components/RestriccionesPanel";
 import { CalendarioPlan } from "@/components/CalendarioPlan";
 import { CalendarioPlanSkeleton } from "@/components/CalendarioPlanSkeleton";
 import { PlanNavigator } from "@/components/PlanNavigator";
-import { Header } from "@/components/Header";
 import { Seo } from "@/components/Seo";
 import { HistorialPopover } from "@/components/HistorialPopover";
+import { CursasConAmigosCard } from "@/components/grupos/CursasConAmigosCard";
 import { FREE_MAX_PLANES, PRO_MAX_PLANES } from "@/components/PaywallProvider";
 import { api } from "@/lib/api";
 import {
@@ -316,7 +324,7 @@ function SaveFavoriteButton({
     }
   }
 
-  async function guardar(nombre: string, descripcion: string | null) {
+  async function guardar(nombre: string | null, descripcion: string | null) {
     setBusy(true);
     try {
       const token = await getAccessTokenSilently();
@@ -344,30 +352,19 @@ function SaveFavoriteButton({
 
   return (
     <>
-      <Button
-        variant="outline"
-        size="sm"
+      <PlanSaveButton
+        saved={isSaved}
+        busy={busy}
+        icon={Heart}
         onClick={() => (isSaved ? quitar() : setDialogOpen(true))}
-        disabled={busy}
-        className={
-          isSaved
-            ? "border-red-500 bg-red-500 text-white hover:bg-red-500/90 hover:text-white"
-            : ""
-        }
-      >
-        {busy ? (
-          <Loader2 className="size-4 animate-spin" />
-        ) : (
-          <Heart className={"size-4 " + (isSaved ? "fill-current" : "")} />
-        )}
-        {isSaved ? "Guardado" : "Guardar"}
-      </Button>
+      />
       <FavoritoFormDialog
         open={dialogOpen}
         onOpenChange={setDialogOpen}
         mode="guardar"
         saving={busy}
         onSubmit={guardar}
+        onSkip={(descripcion) => guardar(null, descripcion)}
       />
     </>
   );
@@ -480,6 +477,7 @@ export function Home() {
   const [maxHorasDia, setMaxHorasDia] = useState<number | null>(null);
   const [soloCupos, setSoloCupos] = useState<boolean>(false);
   const [materiasOpen, setMateriasOpen] = useState(true);
+  const [bannerH, setBannerH] = useState(0);
   const [filtrosOpen, setFiltrosOpen] = useState(false);
   const [calendarioCompacto, setCalendarioCompacto] = useState<boolean>(
     () => localStorage.getItem("calendarioCompacto") === "1",
@@ -1057,7 +1055,7 @@ export function Home() {
   );
 
   return (
-    <div className="flex min-h-[100dvh] flex-col bg-background">
+    <div className="flex flex-1 flex-col">
       <Seo
         title="Planify | Generá tus planes de cursada — Psicología UBA"
         description="Armá tu cuatrimestre en la Facultad de Psicología (UBA): combiná materias, cátedras y profesores sin superposiciones, filtrá por días, franjas y sedes, y generá todos los planes de cursada válidos."
@@ -1068,9 +1066,11 @@ export function Home() {
         externalReference={pagoExternalRef}
         onClose={cerrarPagoStatus}
       />
-      <Header />
-
-      <main className="container flex flex-1 flex-col space-y-6 px-4 pb-24 pt-4 sm:px-6 wide:pb-8 wide:block">
+      <main
+        className="container flex flex-1 flex-col space-y-6 pb-24 pt-4 wide:pb-8 wide:block"
+        // Alto del banner + su margen (space-y-6), descontado del de las columnas.
+        style={{ "--banner-h": `${bannerH ? bannerH + 24 : 0}px` } as CSSProperties}
+      >
         <div className="flex items-end justify-between gap-3">
           <div>
             <h1 className="text-xl font-semibold tracking-tight">
@@ -1084,6 +1084,7 @@ export function Home() {
             <HistorialPopover onRestore={restoreFromHistory} />
           </div>
         </div>
+        <CursasConAmigosCard onResize={setBannerH} />
         <div
           className={
             "flex flex-col gap-3 wide:grid wide:gap-6 wide:grid-cols-[1.1fr_1fr] wide:grid-rows-[1fr_auto] " +
@@ -1113,7 +1114,13 @@ export function Home() {
                         }
                       />
                       <BookOpen className="size-4 shrink-0 text-foreground wide:hidden" />
-                      <CardTitle className="shrink-0">Materias</CardTitle>
+                      <CardTitle className="mr-auto shrink-0">Materias</CardTitle>
+                      {!materiasOpen && (
+                        <span className="shrink-0 text-sm text-muted-foreground wide:hidden">
+                          {materias.length}{" "}
+                          {materias.length === 1 ? "materia" : "materias"}
+                        </span>
+                      )}
                       <span className="flex min-w-0 items-center gap-1.5 text-xs font-medium text-muted-foreground">
                         {/* Punto "en vivo": el ping es una copia absolute que se
                             expande sobre el punto sólido. */}
@@ -1128,13 +1135,6 @@ export function Home() {
                           cuatrimestre 2026
                         </span>
                       </span>
-                      <span className="flex-1" />
-                      {!materiasOpen && (
-                        <span className="shrink-0 text-sm text-muted-foreground wide:hidden">
-                          {materias.length}{" "}
-                          {materias.length === 1 ? "materia" : "materias"}
-                        </span>
-                      )}
                     </button>
                   </CardHeader>
                   <CardContent
@@ -1153,7 +1153,7 @@ export function Home() {
             </div>
           </div>
 
-          <Card className="flex min-h-0 flex-col overflow-hidden wide:row-span-2 wide:sticky wide:top-6 wide:max-h-[calc(100dvh-13.75rem)]">
+          <Card className="flex min-h-0 flex-col overflow-hidden wide:row-span-2 wide:sticky wide:top-6 wide:max-h-[calc(100dvh-8.75rem-var(--banner-h,0px))]">
             <CardHeader className={filtrosOpen ? undefined : "pb-6 wide:pb-4"}>
               <div className="flex items-center justify-between gap-3">
                 <button
@@ -1292,10 +1292,7 @@ export function Home() {
         )}
 
         {loading && (
-          <Card
-            ref={calendarioRef}
-            className="-mx-4 rounded-none wide:mx-0 wide:rounded-2xl"
-          >
+          <Card ref={calendarioRef}>
             <CardHeader>
               <CardTitle>Calendario</CardTitle>
               <p className="mt-1 text-xs text-muted-foreground">
@@ -1309,11 +1306,8 @@ export function Home() {
         )}
 
         {!loading && resultado && resultado.planes.length > 0 && (
-          <Card
-            ref={calendarioRef}
-            className="-mx-4 rounded-none wide:mx-0 wide:rounded-2xl"
-          >
-            <CardHeader className="flex-col items-stretch gap-3 wide:flex-row wide:items-center wide:justify-between">
+          <Card ref={calendarioRef}>
+            <CardHeader className="items-center justify-between gap-3 max-wide:grid max-wide:grid-cols-[minmax(0,1fr)_auto] wide:flex-row">
               <div>
                 <CardTitle>Calendario</CardTitle>
                 <p className="mt-1 text-xs text-muted-foreground">
@@ -1321,7 +1315,7 @@ export function Home() {
                   {resultado.planes.length === 1 ? "" : "es"} sin solapamientos
                 </p>
               </div>
-              <div className="order-3 flex w-full justify-center wide:order-none wide:flex-1">
+              <div className="flex w-full justify-center max-wide:col-span-2 max-wide:row-start-3 wide:flex-1">
                 <PlanNavigator
                   index={planIdx}
                   total={resultado.planes.length}
@@ -1337,29 +1331,29 @@ export function Home() {
                   onChange={setPlanIdx}
                 />
               </div>
-              <div className="order-2 flex w-full items-center justify-between gap-3 wide:order-none wide:w-auto wide:justify-start">
-                <div className="flex items-center gap-2">
-                  <Label
-                    htmlFor="compacto-switch"
-                    className="text-xs text-muted-foreground"
-                  >
-                    Compacto
-                  </Label>
-                  <Switch
-                    id="compacto-switch"
-                    checked={calendarioCompacto}
-                    onCheckedChange={setCalendarioCompacto}
-                  />
-                </div>
-                {planActual && lastGeneratedFilters && (
+              <div className="flex shrink-0 items-center gap-2 max-wide:col-span-2 max-wide:row-start-2 max-wide:justify-self-end">
+                <Label
+                  htmlFor="compacto-switch"
+                  className="text-xs text-muted-foreground"
+                >
+                  Compacto
+                </Label>
+                <Switch
+                  id="compacto-switch"
+                  checked={calendarioCompacto}
+                  onCheckedChange={setCalendarioCompacto}
+                />
+              </div>
+              {planActual && lastGeneratedFilters && (
+                <div className="shrink-0 max-wide:col-start-2 max-wide:row-start-1 max-wide:justify-self-end">
                   <SaveFavoriteButton
                     plan={planActual}
                     filters={lastGeneratedFilters}
                     isPaid={isPaid}
                     onLockedClick={() => openPaywall("favoritos")}
                   />
-                )}
-              </div>
+                </div>
+              )}
             </CardHeader>
             <CardContent>
               <CalendarioPlan
@@ -1379,7 +1373,7 @@ export function Home() {
         className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-card/95 backdrop-blur wide:hidden"
         style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
       >
-        <div className="container flex items-center gap-2 px-4 pt-3 pb-5">
+        <div className="container flex items-center gap-2 pt-3 pb-5">
           {limpiarBtn}
           {generarBtn}
         </div>

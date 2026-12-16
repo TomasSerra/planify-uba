@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import os
 import sys
+from contextlib import contextmanager
 from datetime import time
 from pathlib import Path
 
@@ -53,6 +54,13 @@ if not firebase_admin._apps:
 # --- FakeConn / FakePool ------------------------------------------------------
 
 import pytest  # noqa: E402
+
+
+@pytest.fixture(autouse=True)
+def _sin_cache_de_anuales(monkeypatch):
+    """`_materias_anuales` cachea a nivel de módulo: cada test arranca vacío
+    para que lea de su propio FakeConn."""
+    monkeypatch.setattr("api.planes._anuales_cache", None)
 
 
 class FakeCursor:
@@ -117,6 +125,12 @@ class FakeConn:
 
     def commit(self):
         self.commits += 1
+
+    @contextmanager
+    def transaction(self):
+        """Savepoint de psycopg: acá sólo deja pasar las excepciones."""
+        self.savepoints = getattr(self, "savepoints", 0) + 1
+        yield
 
 
 class _FakeCursorCtx:
@@ -426,4 +440,43 @@ def setup_planes_db(
     fake_conn.on(
         "where oferta_congelada", rows=[{"codigo": c} for c in congeladas]
     )
+    return fake_conn
+
+
+class _FilasFrescas:
+    """Filas que se copian en cada `execute`, como hace psycopg.
+    `_fetch_opciones_por_materia` hace `pop` sobre las filas, y en grupo se
+    llama más de una vez por request."""
+
+    def __init__(self, rows):
+        self._rows = list(rows or [])
+
+    def __iter__(self):
+        return (dict(r) for r in self._rows)
+
+    def __len__(self):
+        return len(self._rows)
+
+
+def setup_grupo_db(
+    fake_conn,
+    comision_rows,
+    obliga_rows=None,
+    parte_rows=None,
+    catalogo_rows=None,
+    congeladas=(),
+    anuales=(),
+):
+    """Las queries de `setup_planes_db` con filas frescas, más la de materias
+    anuales que hace `armar_planes_grupo` para sacarle los filtros Pro a quien
+    no tiene Pro."""
+    setup_planes_db(
+        fake_conn,
+        _FilasFrescas(comision_rows),
+        obliga_rows=_FilasFrescas(obliga_rows),
+        parte_rows=_FilasFrescas(parte_rows),
+        catalogo_rows=_FilasFrescas(catalogo_rows),
+        congeladas=congeladas,
+    )
+    fake_conn.on("from materias where anual", rows=[{"codigo": c} for c in anuales])
     return fake_conn

@@ -160,7 +160,7 @@ def _setup_pool_and_sub(
     monkeypatch.setattr("api.main.pool", fake_pool)
     monkeypatch.setattr("api.main.has_active_subscription", lambda conn, uid: has_sub)
     # Lookup de materias anuales (sólo se ejecuta para no-Pro con cátedra/comisión).
-    fake_conn.on("where anual and codigo", rows=[{"codigo": c} for c in anuales])
+    fake_conn.on("from materias where anual", rows=[{"codigo": c} for c in anuales])
     # _fetch_opciones_por_materia hace 2 queries; cargamos respuestas mínimas.
     setup_planes_db(fake_conn, comision_rows or [
         make_comision_row(comision_id=100, materia_codigo=1, catedra_id=10, dia="lunes"),
@@ -347,3 +347,27 @@ class TestPlanesEndpointGating:
         _setup_pool_and_sub(monkeypatch, fake_pool, fake_conn, has_sub=False)
         post_planes(_req(), user=None)
         assert not any("anual" in sql.lower() for sql, _ in fake_conn.executed)
+
+
+class TestCacheAnuales:
+    """`_materias_anuales` lee la lista entera una vez y la reutiliza hasta el
+    TTL: es la que decide qué filtros son gratis en cada request."""
+
+    def test_segunda_llamada_no_consulta(self, fake_conn):
+        from api.planes import _materias_anuales
+
+        fake_conn.on("from materias where anual", rows=[{"codigo": 4}, {"codigo": 16}])
+        assert _materias_anuales(fake_conn, [4, 7]) == {4}
+        assert _materias_anuales(fake_conn, [16]) == {16}
+        assert len(fake_conn.executed) == 1
+
+    def test_vencido_vuelve_a_consultar(self, fake_conn, monkeypatch):
+        import api.planes as planes
+
+        fake_conn.on("from materias where anual", rows=[{"codigo": 4}])
+        planes._materias_anuales(fake_conn, [4])
+        monkeypatch.setattr(
+            planes, "monotonic", lambda: planes._anuales_cache[0] + planes.ANUALES_TTL_S + 1
+        )
+        planes._materias_anuales(fake_conn, [4])
+        assert len(fake_conn.executed) == 2

@@ -2,7 +2,6 @@ import { useEffect, useMemo, useState } from "react";
 import { List, Loader2, LogIn, Network, Trash2 } from "lucide-react";
 import { CarreraSelector } from "@/components/CarreraSelector";
 import { ErrorState } from "@/components/ErrorState";
-import { Header } from "@/components/Header";
 import { Seo } from "@/components/Seo";
 import { Leyenda } from "@/components/plan-estudio/estado";
 import { PlanDiagrama } from "@/components/plan-estudio/PlanDiagrama";
@@ -92,14 +91,13 @@ export function PlanesEstudio() {
   const onChange = isAuthenticated ? guardar : null;
 
   return (
-    <div className="min-h-screen bg-background">
+    <div className="flex-1">
       <Seo
         title="Plan de estudio y correlatividades — Psicología UBA | Planify"
         description="Plan de estudio interactivo de las carreras de la Facultad de Psicología (UBA): marcá las materias que cursaste, mirá qué correlativas se desbloquean y calculá tu promedio."
         path="/planes-estudio"
       />
-      <Header />
-      <main className="container max-w-7xl space-y-4 px-4 pb-8 pt-8 sm:px-6">
+      <main className="container space-y-4 pb-8 pt-8">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <h1 className="text-xl font-semibold tracking-tight">

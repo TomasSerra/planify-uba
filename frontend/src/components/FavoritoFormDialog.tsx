@@ -24,6 +24,7 @@ interface Props {
   initialDescripcion?: string | null;
   saving: boolean;
   onSubmit: (nombre: string, descripcion: string | null) => void;
+  onSkip?: (descripcion: string | null) => void;
 }
 
 export function FavoritoFormDialog({
@@ -34,6 +35,7 @@ export function FavoritoFormDialog({
   initialDescripcion,
   saving,
   onSubmit,
+  onSkip,
 }: Props) {
   const editando = mode === "editar";
   const [nombre, setNombre] = useState("");
@@ -93,6 +95,9 @@ export function FavoritoFormDialog({
               disabled={saving}
               autoFocus
             />
+            <div className="text-right text-xs text-muted-foreground">
+              {nombre.length}/{NOMBRE_MAX}
+            </div>
           </div>
 
           <div className="space-y-2">
@@ -119,6 +124,16 @@ export function FavoritoFormDialog({
           </div>
 
           <div className="flex flex-col gap-2 sm:flex-row sm:justify-end">
+            {!editando && onSkip && (
+              <Button
+                type="button"
+                variant="outline"
+                disabled={saving}
+                onClick={() => onSkip(descripcion.trim() || null)}
+              >
+                Omitir
+              </Button>
+            )}
             <Button type="submit" disabled={!puedeGuardar}>
               {saving ? (
                 <Loader2 className="size-4 animate-spin" />
